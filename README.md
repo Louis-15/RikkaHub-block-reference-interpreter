@@ -10,8 +10,6 @@
 .
 ├── AGENTS.md                                开发文档（改代码前必读）
 ├── bootstrap.sh                             工作区环境初始化脚本（新工作区跑一次）
-├── rikkahub-system-prompt.md                RikkaHub 通用系统提示词（不含具体笔记库）
-├── 网文理论大师-system-prompt.md            网文理论助手系统提示词（含具体笔记库配置）
 ├── bri-src/                                 TypeScript 源码（上游 v0.5.7 + 本地 CLI 层）
 │   ├── cli.ts                               CLI 入口（上游没有，本地私有）
 │   ├── index-store.ts                       索引读写（上游没有，本地私有）
@@ -24,6 +22,11 @@
 ```
 
 `Skills/block-reference-interpreter-mobile/` 会被整体复制到 RikkaHub 的 `/skills/` 下加载，所以里面**不能放开发文档、测试脚本或临时文件**。
+
+系统提示词（RikkaHub 通用提示词、网文理论助手提示词）已迁至独立仓库
+[Louis-15/System-Prompt](https://github.com/Louis-15/System-Prompt)。
+改动本仓库的 skill / CLI 行为时，如果影响到 AI 的调用方式（命令、路径约定、流程规则等），
+需要同步修改那边对应的系统提示词。
 
 ## 构建与测试
 
