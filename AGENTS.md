@@ -1,14 +1,14 @@
 # AGENTS.md
 
-手机端 `block-reference-interpreter-mobile` skill：把 Tine / Logseq 笔记里的 `((uuid))` 展开成真实内容，供 RikkaHub 里的 AI 读笔记。
+手机端 `RikkaHub-block-reference-interpreter` skill：把 Tine / Logseq 笔记里的 `((uuid))` 展开成真实内容，供 RikkaHub 里的 AI 读笔记。
 
 **这是开发文档，不属于 skill 运行时的一部分。** 它放在仓库根目录，和 `skills/` 平级，
-刻意**不放进** `Skills/block-reference-interpreter-mobile/`——RikkaHub 会把那个目录整个当 skill 加载，
+刻意**不放进** `Skills/RikkaHub-block-reference-interpreter/`——RikkaHub 会把那个目录整个当 skill 加载，
 塞进去的每个文件都可能被模型读到、被误当成运行时说明。
 
 本文件只写**改代码之前必须知道、读一遍仓库也看不出来**的事。
-面向用户的用法见 [Skills/block-reference-interpreter-mobile/SKILL.md](Skills/block-reference-interpreter-mobile/SKILL.md)；
-Tine 语法细节见 [Skills/block-reference-interpreter-mobile/references/grammar.md](Skills/block-reference-interpreter-mobile/references/grammar.md)。
+面向用户的用法见 [Skills/RikkaHub-block-reference-interpreter/SKILL.md](Skills/RikkaHub-block-reference-interpreter/SKILL.md)；
+Tine 语法细节见 [Skills/RikkaHub-block-reference-interpreter/references/grammar.md](Skills/RikkaHub-block-reference-interpreter/references/grammar.md)。
 
 ---
 
@@ -36,7 +36,7 @@ Tine 语法细节见 [Skills/block-reference-interpreter-mobile/references/gramm
 # 1. 改 TS 源码（src/core/*.ts、cli.ts 或 index-store.ts）
 # 2. 构建
 cd bri-src && ./node_modules/.bin/esbuild cli.ts --bundle \
-  --outfile=../Skills/block-reference-interpreter-mobile/scripts/bri.js \
+  --outfile=../Skills/RikkaHub-block-reference-interpreter/scripts/bri.js \
   --format=cjs --platform=node --target=node18 --external:vscode
 # 3. 跑第九节验收清单
 # 4. 同步到运行时（第十节）
@@ -54,7 +54,7 @@ cd bri-src && ./node_modules/.bin/esbuild cli.ts --bundle \
 ```bash
 cd bri-src
 npm install --no-audit --no-fund          # 只需一次；esbuild 可单独装
-./node_modules/.bin/esbuild cli.ts --bundle --outfile=../Skills/block-reference-interpreter-mobile/scripts/bri.js \
+./node_modules/.bin/esbuild cli.ts --bundle --outfile=../Skills/RikkaHub-block-reference-interpreter/scripts/bri.js \
   --format=cjs --platform=node --target=node18 --external:vscode
 ```
 
@@ -115,8 +115,8 @@ npm install --no-save --no-audit --no-fund esbuild
                                           │
                       ┌───────────────────┴───────────────────┐
                       ↓                                       ↓
-          /skills/block-reference-interpreter-mobile/scripts/              /workspace/RikkaHub-block-reference-interpreter/
-          （RikkaHub 运行时，LF）                  Skills/block-reference-interpreter-mobile/scripts/（git 仓库，LF）
+          /skills/RikkaHub-block-reference-interpreter/scripts/              /workspace/RikkaHub-block-reference-interpreter/
+          （RikkaHub 运行时，LF）                  Skills/RikkaHub-block-reference-interpreter/scripts/（git 仓库，LF）
 ```
 
 **单向依赖：`bri-src/` 是源，`bri.js` 是产物。** 改代码只改 `bri-src/`，构建产出 `bri.js`，
@@ -139,7 +139,7 @@ npm install --no-save --no-audit --no-fund esbuild
 |---|---|
 | `bri-src/**/*.ts`（含 `cli.ts`） | **Tab** |
 | `bri.js`（打包产物） | **2 空格**（esbuild 输出，不要手改） |
-| `Skills/block-reference-interpreter-mobile/SKILL.md` / `AGENTS.md`（本文件，在仓库根） | 无缩进要求，但表格要对齐 |
+| `Skills/RikkaHub-block-reference-interpreter/SKILL.md` / `AGENTS.md`（本文件，在仓库根） | 无缩进要求，但表格要对齐 |
 
 **改代码只改 `bri-src/`，`bri.js` 是产物。** 手改 `bri.js` 会在下次构建时被覆盖，
 且容易忘掉其中一处（两处部署 + 源码），导致「AI 看到的行为和你提交的代码不一致」。
@@ -148,14 +148,14 @@ npm install --no-save --no-audit --no-fund esbuild
 这个注释头由 esbuild 从源码路径自动生成，**不需要手动维护**——但它是对照上游源码的索引，
 排查问题时可据此定位某个函数来自哪个模块。
 
-**改完必须两处同步**：`/skills/block-reference-interpreter-mobile/`（运行时，AI 实际读的）和
-`/workspace/RikkaHub-block-reference-interpreter/Skills/block-reference-interpreter-mobile/`（git 仓库）。两边都用 LF。
+**改完必须两处同步**：`/skills/RikkaHub-block-reference-interpreter/`（运行时，AI 实际读的）和
+`/workspace/RikkaHub-block-reference-interpreter/Skills/RikkaHub-block-reference-interpreter/`（git 仓库）。两边都用 LF。
 只改一处会导致「AI 看到的行为和你提交的代码不一致」。
 
 **不要动 `references/grammar.md`**，除非是语法事实错误。它是 SKILL.md 的附件，
 被 `use_skill` 的 `path` 参数按需读取，改错会让 AI 读到错误的语法规则。
 
-**`Skills/block-reference-interpreter-mobile/` 里只放运行时需要的东西。** 目前是三个：`SKILL.md`、`references/grammar.md`、
+**`Skills/RikkaHub-block-reference-interpreter/` 里只放运行时需要的东西。** 目前是三个：`SKILL.md`、`references/grammar.md`、
 `scripts/bri.js`。别往里加开发文档、测试脚本、临时笔记——RikkaHub 会把该目录当 skill 加载，
 多出来的文件既占索引也容易被模型误读。**本文件就是因此放在上一层目录的。**
 
@@ -235,7 +235,7 @@ mv node-v20.20.2-linux-arm64 /workspace/node20
 
 ```bash
 cd bri-src && ./node_modules/.bin/esbuild cli.ts --bundle \
-  --outfile=../Skills/block-reference-interpreter-mobile/scripts/bri.js \
+  --outfile=../Skills/RikkaHub-block-reference-interpreter/scripts/bri.js \
   --format=cjs --platform=node --target=node18 --external:vscode
 ```
 
@@ -258,7 +258,7 @@ cd bri-src && ./node_modules/.bin/esbuild cli.ts --bundle \
 ```bash
 cd /tmp && node -e '
 const fs = require("fs");
-let src = fs.readFileSync("/skills/block-reference-interpreter-mobile/scripts/bri.js", "utf8");
+let src = fs.readFileSync("/skills/RikkaHub-block-reference-interpreter/scripts/bri.js", "utf8");
 // 剥掉 CLI 入口，否则 require 时会立刻执行 main()
 src = src.replace(/main\(\)\.catch\([\s\S]*$/, "");
 src += "\nmodule.exports = { parseMarkdown, buildNoteOutline, sliceLines, renderOutline };\n";
@@ -629,7 +629,7 @@ npm run typecheck # 期望 exit 0
 
 ```bash
 R="$VAULT"   # export VAULT=<你的笔记库根目录>
-B="node /skills/block-reference-interpreter-mobile/scripts/bri.js"
+B="node /skills/RikkaHub-block-reference-interpreter/scripts/bri.js"
 
 $B help                                   # 帮助文本与实际能力一致
 $B stats --root "$R"                      # 记下 files / blocksWithId 作为基线
@@ -686,7 +686,7 @@ $B stats --root "$R" --cache /tmp/t.json --ttl 30 | grep note   # 索引命中�
 # 先建探针（第四节）
 node -e '
 const fs=require("fs");
-let s=fs.readFileSync("/skills/block-reference-interpreter-mobile/scripts/bri.js","utf8");
+let s=fs.readFileSync("/skills/RikkaHub-block-reference-interpreter/scripts/bri.js","utf8");
 s=s.replace(/main\(\)\.catch\([\s\S]*$/,"");
 s+="\nmodule.exports={parseMarkdown,buildNoteOutline,sliceLines,buildExpandedNoteWithBudget};\n";
 fs.writeFileSync("/tmp/probe.js",s);
@@ -744,30 +744,30 @@ cd /workspace/RikkaHub-block-reference-interpreter
 # 1. 改 bri-src/ 里的 TS 源码
 # 2. 构建，产物直接写进仓库
 cd bri-src && ./node_modules/.bin/esbuild cli.ts --bundle \
-  --outfile=../Skills/block-reference-interpreter-mobile/scripts/bri.js \
+  --outfile=../Skills/RikkaHub-block-reference-interpreter/scripts/bri.js \
   --format=cjs --platform=node --target=node18 --external:vscode
 cd ..
 
 # 3. 验收（第九节），通过后同步到运行时
 cp -a Skills/. /skills/
-chmod +x /skills/block-reference-interpreter-mobile/scripts/bri.js
+chmod +x /skills/RikkaHub-block-reference-interpreter/scripts/bri.js
 
 # 4. 确认两边一致
-diff Skills/block-reference-interpreter-mobile /skills/block-reference-interpreter-mobile
+diff Skills/RikkaHub-block-reference-interpreter /skills/RikkaHub-block-reference-interpreter
 ```
 
 **两处位置**：
 
 | 位置 | 说明 |
 |---|---|
-| `/skills/block-reference-interpreter-mobile/` | RikkaHub 运行时实际加载的位置 |
-| `Skills/block-reference-interpreter-mobile/` | git 仓库（Project 工作区内） |
+| `/skills/RikkaHub-block-reference-interpreter/` | RikkaHub 运行时实际加载的位置 |
+| `Skills/RikkaHub-block-reference-interpreter/` | git 仓库（Project 工作区内） |
 
 **换行符统一用 LF。** 仓库和运行时都用 LF，不要转 CRLF——早期版本因为 Windows 端
 verysync 同步而转过 CRLF，导致 `git status` 满屏假改动，已废弃该做法。
 
 **本文件（AGENTS.md）只放仓库，不进 `/skills/`。** 它是开发文档，不是 skill 运行时的一部分；
-RikkaHub 会把 `/skills/block-reference-interpreter-mobile/` 整个目录当 skill 加载，塞进去的开发文档可能被模型误读。
+RikkaHub 会把 `/skills/RikkaHub-block-reference-interpreter/` 整个目录当 skill 加载，塞进去的开发文档可能被模型误读。
 
 **提交在 Project 工作区里做**（已装 git）：
 
@@ -779,7 +779,7 @@ git push          # 需要先配 PAT 或 SSH key
 
 **`SKILL.md` 的 frontmatter 有硬限制**（`SkillValidator.kt`）：
 
-- `name` 必须等于目录名 `block-reference-interpreter-mobile`，不能有前后空白、不能以 `.` 开头、≤ 64 字符
+- `name` 必须等于目录名 `RikkaHub-block-reference-interpreter`，不能有前后空白、不能以 `.` 开头、≤ 64 字符
 - `description` 非空，≤ 1024 字符（`SkillsTools.kt` 的 `MAX_SKILL_DESCRIPTION_LENGTH`）
 - YAML 里 `description` 的值**不能含 `: `**（冒号+空格会被当成键值分隔），
   也不要含 Tab

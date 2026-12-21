@@ -63,7 +63,7 @@ printf "git   "; command -v git  >/dev/null 2>&1 && git --version || echo "缺�
 # ── 4. 检查 skill 是否就位 ─────────────────────────────
 echo
 echo "=== skill 检查 ==="
-SKILL=/skills/block-reference-interpreter-mobile/scripts/bri.js
+SKILL=/skills/RikkaHub-block-reference-interpreter/scripts/bri.js
 if [ -f "$SKILL" ]; then
   echo "✅ $SKILL"
 else

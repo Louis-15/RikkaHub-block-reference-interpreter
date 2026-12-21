@@ -15,13 +15,13 @@
 │   ├── index-store.ts                       索引读写（上游没有，本地私有）
 │   └── src/core/                            上游核心逻辑
 └── Skills/
-    └── block-reference-interpreter-mobile/ 纯 skill 目录，只放运行时需要的东西
+    └── RikkaHub-block-reference-interpreter/ 纯 skill 目录，只放运行时需要的东西
         ├── SKILL.md                        技能说明与命令参考
         ├── references/grammar.md           Tine / Logseq 块语法细则
         └── scripts/bri.js                  CLI 产物（由 bri-src/ 构建，不要手改）
 ```
 
-`Skills/block-reference-interpreter-mobile/` 会被整体复制到 RikkaHub 的 `/skills/` 下加载，所以里面**不能放开发文档、测试脚本或临时文件**。
+`Skills/RikkaHub-block-reference-interpreter/` 会被整体复制到 RikkaHub 的 `/skills/` 下加载，所以里面**不能放开发文档、测试脚本或临时文件**。
 
 系统提示词（RikkaHub 手机端、VS Code、Antigravity 等各 Agent 的）已迁至独立仓库
 [Louis-15/System-Prompt](https://github.com/Louis-15/System-Prompt)。
@@ -36,7 +36,7 @@ npm install --no-save --no-audit --no-fund
 npm test           # 548 个单元测试
 npm run typecheck
 ./node_modules/.bin/esbuild cli.ts --bundle \
-  --outfile=../Skills/block-reference-interpreter-mobile/scripts/bri.js \
+  --outfile=../Skills/RikkaHub-block-reference-interpreter/scripts/bri.js \
   --format=cjs --platform=node --target=node18 --external:vscode
 ```
 
@@ -59,8 +59,8 @@ export PATH=/workspace/node20/bin:$PATH
 ### 第一步：把 skill 复制到 App 的全局技能目录
 
 ```bash
-cp -a Skills/block-reference-interpreter-mobile /skills/
-chmod +x /skills/block-reference-interpreter-mobile/scripts/bri.js
+cp -a Skills/RikkaHub-block-reference-interpreter /skills/
+chmod +x /skills/RikkaHub-block-reference-interpreter/scripts/bri.js
 ```
 
 `/skills/` 是 RikkaHub 的全局技能目录（`files/skills/`），**跨工作区共享**，装一次就够了。
@@ -79,7 +79,7 @@ bash bootstrap.sh
 
 1. 检查并安装 `nodejs`（`bri.js` 必需）、`curl`、`git`
 2. 验证版本
-3. 检查 `/skills/block-reference-interpreter-mobile/scripts/bri.js` 是否就位
+3. 检查 `/skills/RikkaHub-block-reference-interpreter/scripts/bri.js` 是否就位
 4. 探测挂载进来的笔记库，跑一次 `bri stats` 验证
 
 脚本是**幂等**的，重复跑不会出问题。依赖已齐时会跳过安装直接验证。
@@ -88,7 +88,7 @@ bash bootstrap.sh
 
 ```bash
 apt-get update && apt-get install -y --no-install-recommends nodejs curl git
-node /skills/block-reference-interpreter-mobile/scripts/bri.js stats --root "<笔记库根目录>"
+node /skills/RikkaHub-block-reference-interpreter/scripts/bri.js stats --root "<笔记库根目录>"
 ```
 
 ### 什么情况下需要重跑
@@ -103,7 +103,7 @@ node /skills/block-reference-interpreter-mobile/scripts/bri.js stats --root "<�
 ## 用法
 
 ```bash
-B="node /skills/block-reference-interpreter-mobile/scripts/bri.js"
+B="node /skills/RikkaHub-block-reference-interpreter/scripts/bri.js"
 
 $B stats --root "<笔记库根目录>"
 $B blockFind --file "pages/某笔记.md" --outline --root "<笔记库根目录>"
