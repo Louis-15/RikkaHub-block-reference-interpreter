@@ -23,7 +23,7 @@
 
 `Skills/block-reference-interpreter-mobile/` 会被整体复制到 RikkaHub 的 `/skills/` 下加载，所以里面**不能放开发文档、测试脚本或临时文件**。
 
-系统提示词（RikkaHub 通用提示词、网文理论助手提示词）已迁至独立仓库
+系统提示词（RikkaHub 手机端、VS Code、Antigravity 等各 Agent 的）已迁至独立仓库
 [Louis-15/System-Prompt](https://github.com/Louis-15/System-Prompt)。
 改动本仓库的 skill / CLI 行为时，如果影响到 AI 的调用方式（命令、路径约定、流程规则等），
 需要同步修改那边对应的系统提示词。
