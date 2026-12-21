@@ -115,7 +115,7 @@ npm install --no-save --no-audit --no-fund esbuild
                                           │
                       ┌───────────────────┴───────────────────┐
                       ↓                                       ↓
-          /skills/block-reference-interpreter-mobile/scripts/              /workspace/block-reference-interpreter-mobile/
+          /skills/block-reference-interpreter-mobile/scripts/              /workspace/RikkaHub-block-reference-interpreter/
           （RikkaHub 运行时，LF）                  Skills/block-reference-interpreter-mobile/scripts/（git 仓库，LF）
 ```
 
@@ -149,7 +149,7 @@ npm install --no-save --no-audit --no-fund esbuild
 排查问题时可据此定位某个函数来自哪个模块。
 
 **改完必须两处同步**：`/skills/block-reference-interpreter-mobile/`（运行时，AI 实际读的）和
-`/workspace/block-reference-interpreter-mobile/Skills/block-reference-interpreter-mobile/`（git 仓库）。两边都用 LF。
+`/workspace/RikkaHub-block-reference-interpreter/Skills/block-reference-interpreter-mobile/`（git 仓库）。两边都用 LF。
 只改一处会导致「AI 看到的行为和你提交的代码不一致」。
 
 **不要动 `references/grammar.md`**，除非是语法事实错误。它是 SKILL.md 的附件，
@@ -211,7 +211,7 @@ SyntaxError: The requested module 'node:util' does not provide an export named '
 export PATH=/workspace/node20/bin:$PATH
 node -v          # v20.20.2
 
-cd /workspace/block-reference-interpreter-mobile/bri-src
+cd /workspace/RikkaHub-block-reference-interpreter/bri-src
 npm install --no-save --no-audit --no-fund   # 约 5 秒，装完有 155 个包
 npm test                                      # 548 passed / 15 skipped
 npm run typecheck                             # tsc --noEmit
@@ -619,7 +619,7 @@ pages/x.md 第 1–5 行（共 5 行）
 
 ```bash
 export PATH=/workspace/node20/bin:$PATH
-cd /workspace/block-reference-interpreter-mobile/bri-src
+cd /workspace/RikkaHub-block-reference-interpreter/bri-src
 npm install --no-save --no-audit --no-fund
 npm test          # 期望 548 passed / 15 skipped
 npm run typecheck # 期望 exit 0
@@ -739,7 +739,7 @@ console.log("范围短于子树:",short, short===0?"✅":"❌");
 **改代码的完整链路**（四步，顺序不能乱）：
 
 ```bash
-cd /workspace/block-reference-interpreter-mobile
+cd /workspace/RikkaHub-block-reference-interpreter
 
 # 1. 改 bri-src/ 里的 TS 源码
 # 2. 构建，产物直接写进仓库
@@ -772,7 +772,7 @@ RikkaHub 会把 `/skills/block-reference-interpreter-mobile/` 整个目录当 sk
 **提交在 Project 工作区里做**（已装 git）：
 
 ```bash
-cd /workspace/block-reference-interpreter-mobile
+cd /workspace/RikkaHub-block-reference-interpreter
 git add -A && git commit -m "..."
 git push          # 需要先配 PAT 或 SSH key
 ```

@@ -1,4 +1,4 @@
-# block-reference-interpreter-mobile
+# RikkaHub-block-reference-interpreter
 
 手机端块引用解读工具。把 Tine / Logseq 笔记里的 `((uuid))` 块引用展开成真实内容，供 RikkaHub 里的 AI 读笔记。
 
