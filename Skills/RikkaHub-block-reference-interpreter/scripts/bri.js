@@ -6,6 +6,10 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
     for (let key of __getOwnPropNames(from))
@@ -22,11 +26,38 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
   mod
 ));
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
 // cli.ts
+var cli_exports = {};
+__export(cli_exports, {
+  installCliTranslator: () => installCliTranslator,
+  parseArgs: () => parseArgs
+});
+module.exports = __toCommonJS(cli_exports);
+
+// src/core/i18n.ts
+function interpolate(message, args) {
+  if (args.length === 0) {
+    return message;
+  }
+  return message.replace(/\{(\d+)\}/g, (placeholder, index) => {
+    const value = args[Number(index)];
+    return value === void 0 ? placeholder : String(value);
+  });
+}
+var passthrough = (message, ...args) => interpolate(message, args);
+var current = passthrough;
+function setTranslator(next) {
+  current = next;
+}
+function t(message, ...args) {
+  return current(message, ...args);
+}
+
+// cli-multi.ts
 var fs2 = __toESM(require("node:fs"));
-var os = __toESM(require("node:os"));
-var path2 = __toESM(require("node:path"));
+var path4 = __toESM(require("node:path"));
 
 // src/core/blockLine.ts
 var HORIZONTAL_RULE_REGEX = /^[ \t]*(?:-[ \t]*){3,}$/;
@@ -254,7 +285,7 @@ var BLOCK_PROPERTY_REGEX = /^\s*[A-Za-z0-9_./-]+::(?:\s|$)/;
 function isBlockPropertyLine(line) {
   return BLOCK_PROPERTY_REGEX.test(line);
 }
-function parseMarkdown(path3, content, options = {}) {
+function parseMarkdown(path7, content, options = {}) {
   const tabSize = options.tabSize ?? 4;
   const lines = splitLines(content);
   const blocks = [];
@@ -405,7 +436,7 @@ function parseMarkdown(path3, content, options = {}) {
     }
   }
   return {
-    path: path3,
+    path: path7,
     lines,
     blocks,
     blockAtStartLine,
@@ -545,49 +576,49 @@ var GraphIndex = class _GraphIndex {
    * 先精确移除该文件此前贡献的块与引用，再重新解析，
    * 避免「同一个 UUID 被记录了两次」导致重复 ID 误报。
    */
-  updateFile(path3, content) {
-    this.removeFile(path3);
-    this.indexOne(path3, content);
+  updateFile(path7, content) {
+    this.removeFile(path7);
+    this.indexOne(path7, content);
     this.recomputeStats(this.stats.elapsedMs, this.stats.readMs, this.stats.parseMs, this.stats.listMs);
   }
   /** 从索引中移除一个文件贡献的全部数据。 */
-  removeFile(path3) {
-    const previous = this.files.get(path3);
+  removeFile(path7) {
+    const previous = this.files.get(path7);
     if (previous) {
       for (const uuid of previous.blocksById.keys()) {
         const locations = this.byId.get(uuid);
         if (!locations) {
           continue;
         }
-        const remaining = locations.filter((location) => location.path !== path3);
+        const remaining = locations.filter((location) => location.path !== path7);
         if (remaining.length > 0) {
           this.byId.set(uuid, remaining);
         } else {
           this.byId.delete(uuid);
         }
       }
-      this.files.delete(path3);
+      this.files.delete(path7);
     }
-    const previousRefs = this.refsByFile.get(path3);
+    const previousRefs = this.refsByFile.get(path7);
     if (previousRefs) {
       for (const uuid of new Set(previousRefs.map((hit) => hit.uuid))) {
         const records = this.refsById.get(uuid);
         if (!records) {
           continue;
         }
-        const remaining = records.filter((record) => record.path !== path3);
+        const remaining = records.filter((record) => record.path !== path7);
         if (remaining.length > 0) {
           this.refsById.set(uuid, remaining);
         } else {
           this.refsById.delete(uuid);
         }
       }
-      this.refsByFile.delete(path3);
+      this.refsByFile.delete(path7);
     }
   }
   /** 解析并写入单个文件。 */
-  indexOne(path3, content) {
-    this.commitParsedFile(parseMarkdown(path3, content, { tabSize: this.tabSize }));
+  indexOne(path7, content) {
+    this.commitParsedFile(parseMarkdown(path7, content, { tabSize: this.tabSize }));
   }
   /**
    * 把一个已解析的文件写入索引。
@@ -596,21 +627,21 @@ var GraphIndex = class _GraphIndex {
    * 而把「写索引」留到按顺序提交阶段——写索引本身是纯内存操作，不需要并发。
    */
   commitParsedFile(parsed) {
-    const path3 = parsed.path;
-    this.files.set(path3, parsed);
+    const path7 = parsed.path;
+    this.files.set(path7, parsed);
     for (const [uuid, indexes] of parsed.blocksById) {
       const locations = this.byId.get(uuid) ?? [];
       for (const blockIndex of indexes) {
-        locations.push({ path: path3, blockIndex });
+        locations.push({ path: path7, blockIndex });
       }
       this.byId.set(uuid, locations);
     }
     const hits = parsed.references;
     if (hits.length > 0) {
-      this.refsByFile.set(path3, hits);
+      this.refsByFile.set(path7, hits);
       for (const hit of hits) {
         const records = this.refsById.get(hit.uuid) ?? [];
-        records.push({ path: path3, hit });
+        records.push({ path: path7, hit });
         this.refsById.set(hit.uuid, records);
       }
     }
@@ -686,8 +717,8 @@ var GraphIndex = class _GraphIndex {
     return entries;
   }
   /** 取某文件的解析结果。 */
-  getParsedFile(path3) {
-    return this.files.get(path3);
+  getParsedFile(path7) {
+    return this.files.get(path7);
   }
   /** 列出全部已索引文件路径。 */
   listFiles() {
@@ -713,6 +744,833 @@ function findBlockAtLine(parsed, lineNumber) {
   }
   return best;
 }
+
+// src/core/graphFileRouter.ts
+var path2 = __toESM(require("node:path"));
+
+// src/core/multiGraph.ts
+var path = __toESM(require("node:path"));
+function getPathApi(platform) {
+  return platform === "win32" ? path.win32 : path.posix;
+}
+function stripTrailingSeparators(target, platform) {
+  const pathApi = getPathApi(platform);
+  let normalized = pathApi.normalize(target.trim());
+  const parsedRoot = pathApi.parse(normalized).root;
+  while (normalized.length > parsedRoot.length && (normalized.endsWith("/") || normalized.endsWith("\\"))) {
+    normalized = normalized.slice(0, -1);
+  }
+  return normalized;
+}
+function normalizeGraphKey(root, platform = process.platform) {
+  const normalized = stripTrailingSeparators(root, platform);
+  return platform === "win32" ? normalized.toLowerCase() : normalized;
+}
+function isPathWithinRoot(filePath, root, platform = process.platform) {
+  const pathApi = getPathApi(platform);
+  const rootKey = normalizeGraphKey(root, platform);
+  const fileKey = normalizeGraphKey(filePath, platform);
+  const rel = pathApi.relative(rootKey, fileKey);
+  return rel === "" || !rel.startsWith("..") && !pathApi.isAbsolute(rel);
+}
+function findOwningGraphRoot(filePath, roots, platform = process.platform) {
+  const pathApi = getPathApi(platform);
+  const fileKey = normalizeGraphKey(filePath, platform);
+  let bestRoot;
+  let bestLen = -1;
+  for (const root of roots) {
+    const rootKey = normalizeGraphKey(root, platform);
+    const rel = pathApi.relative(rootKey, fileKey);
+    const inside = rel === "" || !rel.startsWith("..") && !pathApi.isAbsolute(rel);
+    if (inside && rootKey.length > bestLen) {
+      bestLen = rootKey.length;
+      bestRoot = root;
+    }
+  }
+  return bestRoot;
+}
+function resolveRelativeFileAcrossGraphs(relativePath, roots, exists, platform = process.platform) {
+  const pathApi = getPathApi(platform);
+  const normalizedRel = pathApi.normalize(relativePath.trim());
+  if (normalizedRel.startsWith("..") || pathApi.isAbsolute(normalizedRel)) {
+    return { kind: "not-found" };
+  }
+  const candidates = [];
+  for (const graphRoot of roots) {
+    const absolutePath = pathApi.resolve(graphRoot, normalizedRel);
+    const rel = pathApi.relative(
+      normalizeGraphKey(graphRoot, platform),
+      normalizeGraphKey(absolutePath, platform)
+    );
+    if (rel.startsWith("..") || pathApi.isAbsolute(rel)) {
+      continue;
+    }
+    if (exists(absolutePath)) {
+      candidates.push({ graphRoot, absolutePath });
+    }
+  }
+  if (candidates.length === 1) {
+    return {
+      kind: "unique",
+      graphRoot: candidates[0].graphRoot,
+      absolutePath: candidates[0].absolutePath
+    };
+  }
+  if (candidates.length > 1) {
+    return { kind: "ambiguous", candidates };
+  }
+  return { kind: "not-found" };
+}
+function buildGraphDisplayNameMap(roots, platform = process.platform) {
+  const pathApi = getPathApi(platform);
+  const entries = roots.map((root) => {
+    const clean = stripTrailingSeparators(root, platform);
+    const parsed = pathApi.parse(clean);
+    const rest = clean.slice(parsed.root.length);
+    const segments = rest.split(/[\\/]+/).filter((part) => part.length > 0);
+    return {
+      key: normalizeGraphKey(root, platform),
+      clean,
+      rootPart: parsed.root.replace(/\\/g, "/"),
+      segments,
+      depth: 1
+    };
+  });
+  const labelOf = (entry) => {
+    if (entry.segments.length === 0) {
+      return entry.rootPart || entry.clean.replace(/\\/g, "/");
+    }
+    const count = Math.min(entry.depth, entry.segments.length);
+    const tail = entry.segments.slice(entry.segments.length - count).join("/");
+    if (entry.depth > entry.segments.length) {
+      return `${entry.rootPart}${tail}`;
+    }
+    return tail;
+  };
+  const compareKey = (label) => platform === "win32" ? label.toLowerCase() : label;
+  const maxDepth = Math.max(1, ...entries.map((entry) => entry.segments.length + 1));
+  for (let round = 0; round <= maxDepth; round++) {
+    const groups = /* @__PURE__ */ new Map();
+    for (const entry of entries) {
+      const groupKey = compareKey(labelOf(entry));
+      const list = groups.get(groupKey);
+      if (list) {
+        list.push(entry);
+      } else {
+        groups.set(groupKey, [entry]);
+      }
+    }
+    let widened = false;
+    for (const group of groups.values()) {
+      if (group.length <= 1) {
+        continue;
+      }
+      for (const entry of group) {
+        if (entry.depth <= entry.segments.length) {
+          entry.depth += 1;
+          widened = true;
+        }
+      }
+    }
+    if (!widened) {
+      break;
+    }
+  }
+  const result = /* @__PURE__ */ new Map();
+  for (const entry of entries) {
+    result.set(entry.key, labelOf(entry));
+  }
+  return result;
+}
+function formatMultiGraphDisplayPath(absolutePath, graphRoot, multiGraph, allRoots, platform = process.platform) {
+  const pathApi = getPathApi(platform);
+  const cleanPath = stripTrailingSeparators(absolutePath, platform);
+  const cleanRoot = stripTrailingSeparators(graphRoot, platform);
+  const relative2 = pathApi.relative(cleanRoot, cleanPath).replace(/\\/g, "/");
+  const displayRel = relative2.startsWith("..") || pathApi.isAbsolute(relative2) ? cleanPath.replace(/\\/g, "/") : relative2;
+  if (!multiGraph) {
+    return displayRel;
+  }
+  let graphName = pathApi.basename(cleanRoot);
+  if (allRoots && allRoots.length > 1) {
+    const map = buildGraphDisplayNameMap(allRoots, platform);
+    graphName = map.get(normalizeGraphKey(graphRoot, platform)) ?? graphName;
+  }
+  return `[${graphName}] ${displayRel}`;
+}
+
+// src/core/graphFileRouter.ts
+function cleanRawPath(input) {
+  return input.trim().replace(/^["']+|["']+$/g, "");
+}
+function findGraphEntryBySelector(selector, entries, platform = process.platform) {
+  const cleaned = cleanRawPath(selector);
+  if (!cleaned) {
+    return void 0;
+  }
+  const key = normalizeGraphKey(cleaned, platform);
+  const exact = entries.find((entry) => normalizeGraphKey(entry.root, platform) === key);
+  if (exact) {
+    return exact;
+  }
+  const pathApi = platform === "win32" ? path2.win32 : path2.posix;
+  const lower = cleaned.toLowerCase();
+  const nameMap = buildGraphDisplayNameMap(
+    entries.map((entry) => entry.root),
+    platform
+  );
+  const byName = entries.filter((entry) => {
+    const computed = nameMap.get(normalizeGraphKey(entry.root, platform)) ?? "";
+    const base = pathApi.basename(entry.root);
+    return entry.name?.toLowerCase() === lower || computed.toLowerCase() === lower || base.toLowerCase() === lower;
+  });
+  return byName.length === 1 ? byName[0] : void 0;
+}
+function routeGraphFile(options) {
+  const platform = options.platform ?? process.platform;
+  const pathApi = platform === "win32" ? path2.win32 : path2.posix;
+  const filePath = cleanRawPath(options.rawFilePath);
+  const { roots, exists } = options;
+  const rootListText = roots.length > 0 ? roots.join("\n  - ") : t("(not detected)");
+  const formatDisplay = (abs, ownerRoot) => ownerRoot ? formatMultiGraphDisplayPath(abs, ownerRoot, roots.length > 1, roots, platform) : abs.replace(/\\/g, "/");
+  if (options.requestedGraphRoot && cleanRawPath(options.requestedGraphRoot).length > 0) {
+    const requested = cleanRawPath(options.requestedGraphRoot);
+    const scoped = findGraphEntryBySelector(
+      requested,
+      roots.map((root) => ({ root })),
+      platform
+    );
+    if (!scoped) {
+      return {
+        kind: "not-found",
+        message: t(
+          'Graph root "{0}" is not loaded. Currently indexed graph roots:\n  - {1}',
+          requested,
+          rootListText
+        )
+      };
+    }
+    const candidate = pathApi.isAbsolute(filePath) ? pathApi.normalize(filePath) : pathApi.resolve(scoped.root, filePath);
+    if (!isPathWithinRoot(candidate, scoped.root, platform)) {
+      return {
+        kind: "not-found",
+        message: t(
+          'Path "{0}" is outside the specified graph root "{1}".',
+          filePath,
+          scoped.root
+        )
+      };
+    }
+    if (!exists(candidate)) {
+      return {
+        kind: "not-found",
+        message: t(
+          "Cannot read file: {0}\nCheck that the path is correct. Currently indexed graph roots:\n  - {1}",
+          candidate,
+          rootListText
+        )
+      };
+    }
+    return {
+      kind: "ok",
+      absolutePath: candidate,
+      graphRoot: scoped.root,
+      displayPath: formatDisplay(candidate, scoped.root)
+    };
+  }
+  if (pathApi.isAbsolute(filePath)) {
+    const normalized = pathApi.normalize(filePath);
+    const owner = findOwningGraphRoot(normalized, roots, platform);
+    if (!exists(normalized)) {
+      return {
+        kind: "not-found",
+        message: t(
+          "Cannot read file: {0}\nCheck that the path is correct. Currently indexed graph roots:\n  - {1}",
+          normalized,
+          rootListText
+        )
+      };
+    }
+    return {
+      kind: "ok",
+      absolutePath: normalized,
+      graphRoot: owner,
+      displayPath: formatDisplay(normalized, owner)
+    };
+  }
+  if (roots.length === 0) {
+    const candidate = options.fallbackFolder ? pathApi.normalize(pathApi.join(options.fallbackFolder, filePath)) : pathApi.normalize(filePath);
+    if (!exists(candidate)) {
+      return {
+        kind: "not-found",
+        message: t(
+          "Cannot read file: {0}\nCheck that the path is correct. The graph root is: {1}",
+          candidate,
+          t("(not detected)")
+        )
+      };
+    }
+    return {
+      kind: "ok",
+      absolutePath: candidate,
+      graphRoot: void 0,
+      displayPath: candidate.replace(/\\/g, "/")
+    };
+  }
+  const resolved = resolveRelativeFileAcrossGraphs(filePath, roots, exists, platform);
+  if (resolved.kind === "unique") {
+    return {
+      kind: "ok",
+      absolutePath: resolved.absolutePath,
+      graphRoot: resolved.graphRoot,
+      displayPath: formatDisplay(resolved.absolutePath, resolved.graphRoot)
+    };
+  }
+  if (resolved.kind === "ambiguous") {
+    const candidateLines = resolved.candidates.map((item) => `  - ${item.absolutePath} (graphRoot: ${item.graphRoot})`).join("\n");
+    return {
+      kind: "ambiguous",
+      candidates: resolved.candidates,
+      message: t(
+        'Relative path "{0}" matches files in multiple graphs. Pass an absolute path or specify graphRoot to disambiguate:\n{1}',
+        filePath,
+        candidateLines
+      )
+    };
+  }
+  return {
+    kind: "not-found",
+    message: t(
+      'Cannot find "{0}" in any indexed graph. Check the path or pass an absolute path. Currently indexed graph roots:\n  - {1}',
+      filePath,
+      rootListText
+    )
+  };
+}
+
+// index-store.ts
+var crypto = __toESM(require("node:crypto"));
+var fs = __toESM(require("node:fs"));
+var os = __toESM(require("node:os"));
+var path3 = __toESM(require("node:path"));
+var INDEX_VERSION = 2;
+var SKIP_DIRS = /* @__PURE__ */ new Set([
+  "logseq",
+  "assets",
+  "dist",
+  "node_modules",
+  ".git",
+  ".obsidian",
+  ".recycle",
+  ".tine-trash",
+  "bak"
+]);
+var NOTE_DIR_NAMES = ["pages", "journals"];
+function isPlainObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function ownGet(record, key) {
+  return Object.hasOwn(record, key) ? record[key] : void 0;
+}
+function ownHas(record, key) {
+  return Object.hasOwn(record, key);
+}
+function resolveCanonicalPath(target) {
+  const resolved = path3.resolve(target);
+  try {
+    return fs.realpathSync(resolved);
+  } catch {
+    const missingParts = [];
+    let current2 = resolved;
+    while (true) {
+      const parent = path3.dirname(current2);
+      if (parent === current2) {
+        return resolved;
+      }
+      missingParts.unshift(path3.basename(current2));
+      current2 = parent;
+      try {
+        const realParent = fs.realpathSync(current2);
+        return path3.join(realParent, ...missingParts);
+      } catch {
+      }
+    }
+  }
+}
+function canonicalRootKey(root) {
+  return normalizeGraphKey(resolveCanonicalPath(root));
+}
+function hashGraphKey(key) {
+  return crypto.createHash("sha256").update(key).digest("hex").slice(0, 12);
+}
+function defaultCacheDir() {
+  let home = "";
+  try {
+    home = os.homedir();
+  } catch {
+    home = "";
+  }
+  const base = home && home.trim().length > 0 ? home : os.tmpdir();
+  return path3.join(base, ".cache", "bri");
+}
+function walkMarkdown(root, options = {}) {
+  const out = [];
+  const rootKey = canonicalRootKey(root);
+  const excludedKeys = /* @__PURE__ */ new Set();
+  for (const ex of options.excludeRoots ?? []) {
+    const exKey = canonicalRootKey(ex);
+    if (exKey !== rootKey) {
+      excludedKeys.add(exKey);
+    }
+  }
+  const isExcludedDir = (absDir) => {
+    if (excludedKeys.size === 0) return false;
+    return excludedKeys.has(canonicalRootKey(absDir));
+  };
+  const visit = (abs, rel) => {
+    let items;
+    try {
+      items = fs.readdirSync(abs, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of items) {
+      if (e.name.startsWith(".")) continue;
+      const a = path3.join(abs, e.name);
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        if (SKIP_DIRS.has(e.name.toLowerCase())) continue;
+        if (isExcludedDir(a)) continue;
+        visit(a, r);
+      } else if (e.name.toLowerCase().endsWith(".md")) {
+        out.push({ abs: a, rel: r });
+      }
+    }
+  };
+  let rootItems;
+  try {
+    rootItems = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  const noteDirs = [];
+  for (const e of rootItems) {
+    if (!e.isDirectory() || e.name.startsWith(".")) continue;
+    if (NOTE_DIR_NAMES.includes(e.name.toLowerCase())) noteDirs.push(e.name);
+  }
+  if (noteDirs.length > 0) {
+    for (const name of noteDirs) {
+      const dirAbs = path3.join(root, name);
+      if (!isExcludedDir(dirAbs)) {
+        visit(dirAbs, name);
+      }
+    }
+    return out;
+  }
+  visit(root, "");
+  return out;
+}
+function emptyIndex(root, canonicalRoot) {
+  return {
+    version: INDEX_VERSION,
+    builtAt: 0,
+    root,
+    canonicalRoot,
+    files: {},
+    ids: {},
+    refs: {},
+    byFile: {}
+  };
+}
+function addFile(index, entry) {
+  let content;
+  try {
+    content = fs.readFileSync(entry.abs, "utf8");
+  } catch {
+    return;
+  }
+  const parsed = parseMarkdown(entry.rel, content, { tabSize: 4 });
+  const ids = [];
+  for (const uuid of parsed.blocksById.keys()) {
+    ids.push(uuid);
+    const list = ownGet(index.ids, uuid);
+    if (list) {
+      if (!list.includes(entry.rel)) list.push(entry.rel);
+    } else {
+      index.ids[uuid] = [entry.rel];
+    }
+  }
+  const refs = [];
+  for (const hit of parsed.references) {
+    const list = ownGet(index.refs, hit.uuid);
+    if (list) {
+      list.push([entry.rel, hit.line]);
+    } else {
+      index.refs[hit.uuid] = [[entry.rel, hit.line]];
+    }
+    if (!refs.includes(hit.uuid)) refs.push(hit.uuid);
+  }
+  index.byFile[entry.rel] = { ids, refs };
+}
+function removeFileEntries(index, rel) {
+  const rec = ownGet(index.byFile, rel);
+  if (!rec) return;
+  for (const uuid of rec.ids) {
+    const list = ownGet(index.ids, uuid);
+    if (!list) continue;
+    const rest = list.filter((p) => p !== rel);
+    if (rest.length > 0) index.ids[uuid] = rest;
+    else delete index.ids[uuid];
+  }
+  for (const uuid of rec.refs) {
+    const list = ownGet(index.refs, uuid);
+    if (!list) continue;
+    const rest = list.filter(([p]) => p !== rel);
+    if (rest.length > 0) index.refs[uuid] = rest;
+    else delete index.refs[uuid];
+  }
+  delete index.byFile[rel];
+}
+function refreshIndex(root, prev, options = {}) {
+  const startedAt = Date.now();
+  const ttlMs = options.ttlMs ?? 3e4;
+  const force = options.force ?? false;
+  const rootKey = canonicalRootKey(root);
+  const prevKey = prev && prev.version === INDEX_VERSION ? prev.canonicalRoot ?? canonicalRootKey(prev.root) : void 0;
+  const sameRoot = prevKey === rootKey;
+  if (!force && prev && prev.version === INDEX_VERSION && sameRoot && Date.now() - prev.builtAt < ttlMs) {
+    return { index: prev, checked: 0, changed: 0, rebuilt: false, elapsedMs: 0 };
+  }
+  const entries = walkMarkdown(root, { excludeRoots: options.excludeRoots });
+  const current2 = {};
+  for (const e of entries) {
+    try {
+      const st = fs.statSync(e.abs);
+      current2[e.rel] = [Math.floor(st.mtimeMs), st.size];
+    } catch {
+    }
+  }
+  if (!prev || prev.version !== INDEX_VERSION || !sameRoot) {
+    const index2 = emptyIndex(root, rootKey);
+    for (const e of entries) addFile(index2, e);
+    index2.files = current2;
+    index2.builtAt = Date.now();
+    return {
+      index: index2,
+      checked: entries.length,
+      changed: entries.length,
+      rebuilt: true,
+      elapsedMs: Date.now() - startedAt
+    };
+  }
+  const index = prev;
+  index.root = root;
+  index.canonicalRoot = rootKey;
+  let changed = 0;
+  for (const rel of Object.keys(index.files)) {
+    if (!ownHas(current2, rel)) {
+      removeFileEntries(index, rel);
+      delete index.files[rel];
+      changed++;
+    }
+  }
+  for (const e of entries) {
+    const old = ownGet(index.files, e.rel);
+    const cur = ownGet(current2, e.rel);
+    if (!cur) continue;
+    if (!old || old[0] !== cur[0] || old[1] !== cur[1]) {
+      removeFileEntries(index, e.rel);
+      addFile(index, e);
+      index.files[e.rel] = cur;
+      changed++;
+    }
+  }
+  index.builtAt = Date.now();
+  return { index, checked: entries.length, changed, rebuilt: false, elapsedMs: Date.now() - startedAt };
+}
+function readIndex(cachePath) {
+  try {
+    const data = JSON.parse(fs.readFileSync(cachePath, "utf8"));
+    if (!isPlainObject(data)) return null;
+    if (data.version !== INDEX_VERSION || typeof data.root !== "string") return null;
+    if (!Number.isFinite(data.builtAt)) return null;
+    if (!isPlainObject(data.files) || !isPlainObject(data.ids) || !isPlainObject(data.refs) || !isPlainObject(data.byFile)) {
+      return null;
+    }
+    if (data.canonicalRoot !== void 0 && typeof data.canonicalRoot !== "string") {
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+function assertCachePathWritable(cachePath) {
+  try {
+    if (fs.statSync(cachePath).isDirectory()) {
+      throw new Error(`--cache \u8DEF\u5F84\u6307\u5411\u76EE\u5F55\u800C\u975E\u6587\u4EF6\uFF1A${cachePath}\uFF08\u8BF7\u4F20\u5165 .json \u6587\u4EF6\u8DEF\u5F84\uFF09`);
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith("--cache \u8DEF\u5F84\u6307\u5411\u76EE\u5F55")) {
+      throw err;
+    }
+  }
+}
+function writeIndex(cachePath, index) {
+  const tmp = `${cachePath}.tmp.${process.pid}`;
+  try {
+    fs.mkdirSync(path3.dirname(cachePath), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(index));
+    fs.renameSync(tmp, cachePath);
+  } catch {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+    }
+  }
+}
+function indexSizeKB(index) {
+  return +(Buffer.byteLength(JSON.stringify(index)) / 1024).toFixed(0);
+}
+
+// cli-multi.ts
+var DEFAULT_TTL_MS = 3e4;
+var str = (v) => typeof v === "string" ? v : void 0;
+function num(v) {
+  const s = str(v);
+  if (s === void 0) return void 0;
+  const trimmed = s.trim();
+  if (trimmed.length === 0) return void 0;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : void 0;
+}
+function parseLimit(v, defaultValue, maxValue = 200) {
+  const parsed = num(v);
+  if (parsed === void 0) return defaultValue;
+  return Math.max(1, Math.min(Math.trunc(parsed), maxValue));
+}
+function parseNonNegativeNumber(v, flagName, defaultValue) {
+  const s = str(v);
+  if (s === void 0) return defaultValue;
+  const n = num(v);
+  if (n === void 0 || n < 0) {
+    throw new Error(`\u53C2\u6570 ${flagName} \u5FC5\u987B\u662F\u975E\u8D1F\u6570\uFF0C\u6536\u5230\uFF1A${s}`);
+  }
+  return n;
+}
+function parsePositiveInt(v, flagName, defaultValue) {
+  const s = str(v);
+  if (s === void 0) return defaultValue;
+  const n = num(v);
+  if (n === void 0 || n < 1) {
+    throw new Error(`\u53C2\u6570 ${flagName} \u5FC5\u987B\u662F >= 1 \u7684\u6570\u5B57\uFF0C\u6536\u5230\uFF1A${s}`);
+  }
+  return Math.trunc(n);
+}
+function normalizeUuidInput(raw) {
+  let s = raw.trim();
+  while (s.startsWith('"') && s.endsWith('"') && s.length >= 2 || s.startsWith("'") && s.endsWith("'") && s.length >= 2) {
+    s = s.slice(1, -1).trim();
+  }
+  return s.replace(/^\(\((.*)\)\)$/s, "$1").replace(/^（（(.*)））$/s, "$1").trim().toLowerCase();
+}
+function dedupeUuids(rawList) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const raw of rawList) {
+    const u = normalizeUuidInput(raw);
+    if (!u || seen.has(u)) continue;
+    seen.add(u);
+    out.push(u);
+  }
+  return out;
+}
+function splitRootList(raw) {
+  return raw.split(/[,;\r\n]+/).map((item) => cleanRawPath(item)).filter((item) => item.length > 0);
+}
+function isExistingDirectory(target) {
+  try {
+    return fs2.statSync(target).isDirectory() ? "dir" : "not-dir";
+  } catch {
+    return "missing";
+  }
+}
+function checkSubdirMistake(root) {
+  const base = path4.basename(root).toLowerCase();
+  if (!NOTE_DIR_NAMES.includes(base)) return void 0;
+  const parent = path4.dirname(root);
+  if (parent === root) return void 0;
+  const hasLogseq = isExistingDirectory(path4.join(parent, "logseq")) === "dir";
+  const siblingName = base === "pages" ? "journals" : "pages";
+  let hasSibling = false;
+  try {
+    hasSibling = fs2.readdirSync(parent, { withFileTypes: true }).some((e) => e.isDirectory() && e.name.toLowerCase() === siblingName);
+  } catch {
+    hasSibling = false;
+  }
+  if (hasLogseq || hasSibling) {
+    return `\u63D0\u793A\uFF1A\u6839\u76EE\u5F55\u300C${root}\u300D\u7591\u4F3C\u6307\u5411\u6B63\u6587\u5B50\u76EE\u5F55\uFF1B\u901A\u5E38\u5E94\u4F20\u7236\u76EE\u5F55\u300C${parent}\u300D\u4EE5\u540C\u65F6\u7D22\u5F15 pages/ \u4E0E journals/\u3002`;
+  }
+  return void 0;
+}
+function resolveCliGraphRoots(args, env = process.env, cwd = process.cwd()) {
+  let rawCandidates = [];
+  if (args.explicitRootFlag) {
+    for (const item of args.rootsList) rawCandidates.push(...splitRootList(item));
+    for (const item of args.roots) {
+      const cleaned = cleanRawPath(item);
+      if (cleaned.length > 0) rawCandidates.push(cleaned);
+    }
+    if (rawCandidates.length === 0) {
+      throw new Error("\u663E\u5F0F\u4F20\u5165\u7684 --root / --roots \u4E3A\u7A7A\uFF0C\u8BF7\u63D0\u4F9B\u6709\u6548\u7684\u7B14\u8BB0\u5E93\u6839\u76EE\u5F55\u3002");
+    }
+  } else {
+    const envList = env.BRI_ROOTS ? splitRootList(env.BRI_ROOTS) : [];
+    const envSingle = env.BRI_ROOT ? cleanRawPath(env.BRI_ROOT) : "";
+    const combined = [...envList];
+    if (envSingle.length > 0) combined.push(envSingle);
+    rawCandidates = combined.length > 0 ? combined : [cwd];
+  }
+  const roots = [];
+  const seenKeys = /* @__PURE__ */ new Set();
+  const skippedRoots = [];
+  const warnings = [];
+  for (const candidate of rawCandidates) {
+    const resolved = path4.resolve(candidate);
+    const kind = isExistingDirectory(resolved);
+    if (kind === "missing") {
+      skippedRoots.push({ root: resolved, reason: "\u76EE\u5F55\u4E0D\u5B58\u5728" });
+      continue;
+    }
+    if (kind === "not-dir") {
+      skippedRoots.push({ root: resolved, reason: "\u8DEF\u5F84\u4E0D\u662F\u76EE\u5F55\uFF08\u8BF7\u52FF\u628A\u5355\u4E2A\u6587\u4EF6\u4F20\u7ED9 --root\uFF09" });
+      continue;
+    }
+    const key = canonicalRootKey(resolved);
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    roots.push(resolved);
+    const warn = checkSubdirMistake(resolved);
+    if (warn) warnings.push(warn);
+  }
+  if (roots.length === 0) {
+    const detail = skippedRoots.map((s) => `  - ${s.root}\uFF08${s.reason}\uFF09`).join("\n");
+    throw new Error(`\u6CA1\u6709\u53EF\u7528\u7684\u56FE\u8C31\u6839\u76EE\u5F55\uFF1A
+${detail}`);
+  }
+  return { roots, skippedRoots, warnings };
+}
+function resolveCachePathForRoot(root, allRootsCount, explicitCache) {
+  const hash = hashGraphKey(canonicalRootKey(root));
+  if (explicitCache && explicitCache.trim().length > 0) {
+    const resolvedExplicit = path4.resolve(explicitCache);
+    assertCachePathWritable(resolvedExplicit);
+    if (allRootsCount <= 1) return resolvedExplicit;
+    const parsed = path4.parse(resolvedExplicit);
+    return path4.join(parsed.dir, `${parsed.name}-${hash}${parsed.ext || ".json"}`);
+  }
+  return path4.join(defaultCacheDir(), "graphs", `${hash}.json`);
+}
+function buildLoadNote(result) {
+  return result.rebuilt ? `\u7D22\u5F15\u5DF2\u91CD\u5EFA\uFF1A${result.checked} \u4E2A\u6587\u4EF6\uFF0C${result.elapsedMs}ms` : result.changed > 0 ? `\u7D22\u5F15\u5DF2\u66F4\u65B0\uFF1A${result.changed} \u4E2A\u6587\u4EF6\u53D8\u66F4\uFF0C${result.elapsedMs}ms` : result.checked === 0 ? "\u7D22\u5F15\u547D\u4E2D\u7F13\u5B58" : `\u7D22\u5F15\u5DF2\u6821\u9A8C\uFF1A${result.checked} \u4E2A\u6587\u4EF6\u65E0\u53D8\u66F4\uFF0C${result.elapsedMs}ms`;
+}
+function refreshGraphContext(ctx, opts) {
+  const prev = readIndex(ctx.cachePath);
+  const ttlSeconds = parseNonNegativeNumber(opts.ttl, "--ttl", DEFAULT_TTL_MS / 1e3);
+  const result = refreshIndex(ctx.root, prev, {
+    ttlMs: ttlSeconds * 1e3,
+    force: !!opts.fresh || !!opts.rebuild,
+    excludeRoots: ctx.excludeRoots
+  });
+  if (!prev || result.changed > 0 || result.rebuilt) {
+    writeIndex(ctx.cachePath, result.index);
+  }
+  ctx.index = result.index;
+  ctx.note = buildLoadNote(result);
+  return ctx;
+}
+function loadGraphContexts(roots, opts, explicitCache) {
+  const canonicalEntries = roots.map((root) => {
+    const canonicalPath = resolveCanonicalPath(root);
+    return { root, canonicalPath, canonicalKey: normalizeGraphKey(canonicalPath) };
+  });
+  const nameMap = buildGraphDisplayNameMap(roots);
+  const ttlSeconds = parseNonNegativeNumber(opts.ttl, "--ttl", DEFAULT_TTL_MS / 1e3);
+  const force = !!opts.fresh || !!opts.rebuild;
+  return canonicalEntries.map((entry) => {
+    const cachePath = resolveCachePathForRoot(entry.root, roots.length, explicitCache);
+    const excludeRoots = canonicalEntries.filter(
+      (other) => other.canonicalKey !== entry.canonicalKey && isPathWithinRoot(other.canonicalPath, entry.canonicalPath)
+    ).map((other) => other.canonicalPath);
+    const prev = readIndex(cachePath);
+    const result = refreshIndex(entry.root, prev, {
+      ttlMs: ttlSeconds * 1e3,
+      force,
+      excludeRoots
+    });
+    if (!prev || result.changed > 0 || result.rebuilt) {
+      writeIndex(cachePath, result.index);
+    }
+    return {
+      root: entry.root,
+      canonicalPath: entry.canonicalPath,
+      canonicalKey: entry.canonicalKey,
+      displayName: nameMap.get(normalizeGraphKey(entry.root)) ?? path4.basename(entry.root),
+      cachePath,
+      index: result.index,
+      note: buildLoadNote(result),
+      excludeRoots
+    };
+  });
+}
+function loadPartial(root, index, startRels, maxDepth) {
+  const graph = new GraphIndex({ tabSize: 4 });
+  const loaded = /* @__PURE__ */ new Set();
+  let frontier = [...new Set(startRels)].filter((r) => r.length > 0);
+  for (let depth = 0; depth <= maxDepth && frontier.length > 0; depth++) {
+    const next = [];
+    for (const rel of frontier) {
+      if (loaded.has(rel)) continue;
+      loaded.add(rel);
+      let content;
+      try {
+        content = fs2.readFileSync(path4.join(root, rel), "utf8");
+      } catch {
+        continue;
+      }
+      graph.updateFile(rel, content);
+      if (depth === maxDepth) continue;
+      const parsed = graph.getParsedFile(rel);
+      if (!parsed) continue;
+      for (const hit of parsed.references) {
+        for (const target of ownGet(index.ids, hit.uuid) ?? []) {
+          if (!loaded.has(target)) next.push(target);
+        }
+      }
+    }
+    frontier = next;
+  }
+  return graph;
+}
+async function loadFull(root, excludeRoots) {
+  const entries = walkMarkdown(root, { excludeRoots });
+  const graph = new GraphIndex({ tabSize: 4 });
+  const contents = /* @__PURE__ */ new Map();
+  for (const e of entries) {
+    try {
+      contents.set(e.rel, fs2.readFileSync(e.abs, "utf8"));
+    } catch {
+    }
+  }
+  await graph.rebuild(
+    entries.map((e) => e.rel),
+    (rel) => Promise.resolve(contents.get(rel) ?? "")
+  );
+  return graph;
+}
+
+// cli-read-commands.ts
+var fs4 = __toESM(require("node:fs"));
 
 // src/core/hiddenProperties.ts
 var DEFAULT_HIDDEN_PROPERTIES = [
@@ -861,27 +1719,11 @@ function measureSubtree(parsed, blockIndex) {
   return { lines, chars };
 }
 
-// src/core/i18n.ts
-function interpolate(message, args) {
-  if (args.length === 0) {
-    return message;
-  }
-  return message.replace(/\{(\d+)\}/g, (placeholder, index) => {
-    const value = args[Number(index)];
-    return value === void 0 ? placeholder : String(value);
-  });
-}
-var passthrough = (message, ...args) => interpolate(message, args);
-var current = passthrough;
-function t(message, ...args) {
-  return current(message, ...args);
-}
-
 // src/core/resolve.ts
 var DEFAULT_MAX_DEPTH = 3;
 var DEFAULT_MAX_CHARS = 2e4;
-function shortenPath(path3) {
-  const normalized = path3.replace(/\\/g, "/");
+function shortenPath(path7) {
+  const normalized = path7.replace(/\\/g, "/");
   const parts = normalized.split("/");
   if (parts.length <= 2) {
     return normalized;
@@ -1176,6 +2018,582 @@ function buildExpandedNoteWithBudget(input, options) {
   return { text: out.join("\n"), expandedCount, skipped };
 }
 
+// src/core/lineSlice.ts
+function alignToBlocks(parsed, startLine, endLine) {
+  let alignedStart = startLine;
+  let ownerOfStart = -1;
+  for (let index = 0; index < parsed.blocks.length; index++) {
+    const block = parsed.blocks[index];
+    if (!block) {
+      continue;
+    }
+    if (startLine >= block.startLine && startLine <= block.endLine) {
+      if (ownerOfStart === -1 || block.indent >= (parsed.blocks[ownerOfStart]?.indent ?? -1)) {
+        ownerOfStart = index;
+      }
+    }
+  }
+  if (ownerOfStart >= 0) {
+    const owner = parsed.blocks[ownerOfStart];
+    if (owner && owner.startLine < alignedStart) {
+      alignedStart = owner.startLine;
+    }
+  }
+  let alignedEnd = endLine;
+  let ownerOfEnd = -1;
+  for (let index = 0; index < parsed.blocks.length; index++) {
+    const block = parsed.blocks[index];
+    if (!block) {
+      continue;
+    }
+    if (endLine >= block.startLine && endLine <= block.endLine) {
+      if (ownerOfEnd === -1 || block.indent >= (parsed.blocks[ownerOfEnd]?.indent ?? -1)) {
+        ownerOfEnd = index;
+      }
+    }
+  }
+  if (ownerOfEnd >= 0) {
+    const owner = parsed.blocks[ownerOfEnd];
+    if (owner && owner.endLine > alignedEnd) {
+      alignedEnd = owner.endLine;
+    }
+  }
+  const blockIndexes = [];
+  for (let index = 0; index < parsed.blocks.length; index++) {
+    const block = parsed.blocks[index];
+    if (!block) {
+      continue;
+    }
+    if (block.endLine < alignedStart || block.startLine > alignedEnd) {
+      continue;
+    }
+    blockIndexes.push(index);
+  }
+  return { startLine: alignedStart, endLine: alignedEnd, blockIndexes };
+}
+function sliceLines(parsed, startLine, endLine, options = {}) {
+  const total = parsed.lines.length;
+  let from = Math.max(0, Math.min(startLine, endLine));
+  let to = Math.min(total - 1, Math.max(startLine, endLine));
+  if (from > to || total === 0) {
+    return {
+      startLine: 0,
+      endLine: -1,
+      expanded: false,
+      lines: [],
+      references: [],
+      absoluteReferences: [],
+      blockIndexes: []
+    };
+  }
+  const expand = options.expandToBlockBoundary ?? true;
+  let blockIndexes = [];
+  const requestedFrom = from;
+  const requestedTo = to;
+  if (expand) {
+    const aligned = alignToBlocks(parsed, from, to);
+    from = Math.max(0, Math.min(aligned.startLine, total - 1));
+    to = Math.min(total - 1, Math.max(aligned.endLine, from));
+    blockIndexes = aligned.blockIndexes;
+  } else {
+    for (let index = 0; index < parsed.blocks.length; index++) {
+      const block = parsed.blocks[index];
+      if (!block) {
+        continue;
+      }
+      if (block.endLine < from || block.startLine > to) {
+        continue;
+      }
+      blockIndexes.push(index);
+    }
+  }
+  const absoluteReferences = parsed.references.filter((hit) => hit.line >= from && hit.line <= to);
+  const references = absoluteReferences.map((hit) => ({
+    ...hit,
+    line: hit.line - from
+  }));
+  return {
+    startLine: from,
+    endLine: to,
+    expanded: from !== requestedFrom || to !== requestedTo,
+    lines: parsed.lines.slice(from, to + 1),
+    references,
+    absoluteReferences,
+    blockIndexes
+  };
+}
+
+// cli-router.ts
+var fs3 = __toESM(require("node:fs"));
+var path5 = __toESM(require("node:path"));
+function isRegularFile(target) {
+  try {
+    return fs3.statSync(target).isFile();
+  } catch {
+    return false;
+  }
+}
+function resolveScopedContexts(contexts, graphSelector) {
+  if (!graphSelector || cleanRawPath(graphSelector).length === 0) {
+    return [...contexts];
+  }
+  const cleaned = cleanRawPath(graphSelector);
+  const selectorKey = canonicalRootKey(cleaned);
+  const selectorNorm = normalizeGraphKey(cleaned);
+  const exact = contexts.filter(
+    (ctx) => ctx.canonicalKey === selectorKey || normalizeGraphKey(ctx.root) === selectorNorm
+  );
+  if (exact.length === 1) return exact;
+  const lower = cleaned.toLowerCase();
+  const byName = contexts.filter(
+    (ctx) => ctx.displayName.toLowerCase() === lower || path5.basename(ctx.root).toLowerCase() === lower || path5.basename(ctx.canonicalPath).toLowerCase() === lower
+  );
+  if (byName.length === 1) return byName;
+  if (byName.length > 1) {
+    const list = byName.map((c) => `  - ${c.root}\uFF08\u5C55\u793A\u540D\uFF1A${c.displayName}\uFF09`).join("\n");
+    throw new Error(
+      `--graph "${cleaned}" \u5B58\u5728\u6B67\u4E49\uFF0C\u5339\u914D\u5230\u4EE5\u4E0B\u591A\u4E2A\u56FE\u8C31\uFF0C\u8BF7\u6539\u7528\u5B8C\u6574\u8DEF\u5F84\u6216\u6D88\u6B67\u540D\uFF1A
+${list}`
+    );
+  }
+  const loadedList = contexts.map((c) => `  - ${c.root}\uFF08${c.displayName}\uFF09`).join("\n");
+  throw new Error(`--graph "${cleaned}" \u672A\u52A0\u8F7D\u3002\u5F53\u524D\u5DF2\u7D22\u5F15\u7684\u56FE\u8C31\uFF1A
+${loadedList}`);
+}
+function actualNoteDirsOf(ctx) {
+  const dirs = /* @__PURE__ */ new Set();
+  try {
+    for (const e of fs3.readdirSync(ctx.root, { withFileTypes: true })) {
+      if (e.isDirectory() && !e.name.startsWith(".") && NOTE_DIR_NAMES.includes(e.name.toLowerCase())) {
+        dirs.add(e.name);
+      }
+    }
+  } catch {
+  }
+  for (const rel of Object.keys(ctx.index.files)) {
+    const slash = rel.indexOf("/");
+    if (slash > 0) {
+      const head = rel.slice(0, slash);
+      if (NOTE_DIR_NAMES.includes(head.toLowerCase())) dirs.add(head);
+    }
+  }
+  return dirs.size > 0 ? [...dirs] : [...NOTE_DIR_NAMES];
+}
+function resolveCliFile(allContexts, rawFilePath, graphSelector, opts) {
+  const cleaned = cleanRawPath(rawFilePath);
+  if (!cleaned) throw new Error("\u7F3A\u5C11\u6587\u4EF6\u8DEF\u5F84\u53C2\u6570\u3002");
+  const scoped = resolveScopedContexts(allContexts, graphSelector);
+  const isMulti = allContexts.length > 1;
+  const canonicalRoots = scoped.map((c) => c.canonicalPath);
+  const byCanonicalKey = new Map(scoped.map((c) => [c.canonicalKey, c]));
+  const isAbs = path5.isAbsolute(cleaned);
+  const routeInput = isAbs ? resolveCanonicalPath(cleaned) : cleaned;
+  const routed = routeGraphFile({
+    rawFilePath: routeInput,
+    requestedGraphRoot: graphSelector ? scoped[0]?.canonicalPath : void 0,
+    roots: canonicalRoots,
+    exists: isRegularFile
+  });
+  let chosenCtx;
+  let chosenAbs;
+  if (routed.kind === "ok") {
+    if (!routed.graphRoot) {
+      const loadedList = allContexts.map((c) => `  - ${c.root}`).join("\n");
+      throw new Error(
+        `\u6587\u4EF6\u300C${cleaned}\u300D\u4E0D\u5728\u4EFB\u4F55\u5DF2\u52A0\u8F7D\u7684\u56FE\u8C31\u6839\u76EE\u5F55\u5185\uFF0C\u8BF7\u901A\u8FC7 --root \u52A0\u8F7D\u5BF9\u5E94\u56FE\u8C31\u3002
+\u5F53\u524D\u5DF2\u7D22\u5F15\u7684\u56FE\u8C31\uFF1A
+${loadedList}`
+      );
+    }
+    chosenCtx = byCanonicalKey.get(normalizeGraphKey(routed.graphRoot));
+    chosenAbs = routed.absolutePath;
+  } else if (routed.kind === "ambiguous") {
+    throw new Error(routed.message);
+  } else if (!isAbs) {
+    const normalizedRel = path5.normalize(cleaned);
+    if (normalizedRel.startsWith("..") || path5.isAbsolute(normalizedRel)) {
+      throw new Error(routed.message);
+    }
+    const posixRel = normalizedRel.replace(/\\/g, "/").replace(/^\.\//, "");
+    const candidates = /* @__PURE__ */ new Map();
+    const addCandidate = (ctx, rel2) => {
+      const candidateAbs = path5.resolve(ctx.canonicalPath, rel2);
+      if (!isPathWithinRoot(candidateAbs, ctx.canonicalPath)) return;
+      if (!isRegularFile(candidateAbs)) return;
+      const finalRel = path5.relative(ctx.canonicalPath, candidateAbs).replace(/\\/g, "/");
+      const key = `${ctx.canonicalKey}\0${normalizeGraphKey(finalRel)}`;
+      if (!candidates.has(key)) {
+        candidates.set(key, { ctx, absPath: candidateAbs, rel: finalRel });
+      }
+    };
+    for (const ctx of scoped) {
+      for (const dir of actualNoteDirsOf(ctx)) {
+        addCandidate(ctx, `${dir}/${posixRel}`);
+      }
+      for (const indexedRel of Object.keys(ctx.index.files)) {
+        if (indexedRel === posixRel || indexedRel.endsWith(`/${posixRel}`)) {
+          addCandidate(ctx, indexedRel);
+        }
+      }
+    }
+    const list = [...candidates.values()];
+    if (list.length === 1) {
+      chosenCtx = list[0].ctx;
+      chosenAbs = list[0].absPath;
+    } else if (list.length > 1) {
+      const detail = list.map((item) => `  - [${item.ctx.displayName}] ${item.rel} (${item.absPath})`).join("\n");
+      throw new Error(
+        `\u8DEF\u5F84\u300C${cleaned}\u300D\u547D\u4E2D\u4E86\u591A\u4E2A\u5019\u9009\u6587\u4EF6\uFF0C\u8BF7\u4F20\u5165\u5B8C\u6574\u76F8\u5BF9\u8DEF\u5F84\u6216\u7528 --graph \u6D88\u6B67\uFF1A
+${detail}`
+      );
+    } else {
+      throw new Error(routed.message);
+    }
+  } else {
+    throw new Error(routed.message);
+  }
+  if (!chosenCtx || !chosenAbs) {
+    throw new Error(routed.kind === "not-found" ? routed.message : `\u672A\u627E\u5230\u6587\u4EF6: ${cleaned}`);
+  }
+  const rel = path5.relative(chosenCtx.canonicalPath, chosenAbs).replace(/\\/g, "/");
+  if (!ownHas(chosenCtx.index.files, rel)) {
+    refreshGraphContext(chosenCtx, { ...opts, fresh: true });
+    if (!ownHas(chosenCtx.index.files, rel)) {
+      throw new Error(
+        `\u6587\u4EF6\u300C${rel}\u300D\u5B58\u5728\uFF0C\u4F46\u4E0D\u5728\u56FE\u8C31 [${chosenCtx.displayName}] \u7684\u7D22\u5F15\u8303\u56F4\u5185\uFF08\u8BF7\u786E\u8BA4\u5B83\u4F4D\u4E8E pages/ \u6216 journals/ \u4E0B\uFF0C\u4E14\u672A\u88AB\u6392\u9664\u89C4\u5219\u8DF3\u8FC7\uFF09\u3002`
+      );
+    }
+  }
+  return {
+    ctx: chosenCtx,
+    rel,
+    absPath: chosenAbs,
+    displayPath: isMulti ? `[${chosenCtx.displayName}] ${rel}` : rel
+  };
+}
+function findUuidInOtherGraphs(allContexts, excludeKeys, uuid) {
+  const found = [];
+  for (const ctx of allContexts) {
+    if (excludeKeys.has(ctx.canonicalKey)) continue;
+    const hits = ownGet(ctx.index.ids, uuid);
+    if (hits && hits.length > 0) found.push(ctx.displayName);
+  }
+  return found;
+}
+function formatCrossGraphHints(allContexts, ownerCtx, uuids) {
+  if (allContexts.length <= 1) return [];
+  const exclude = /* @__PURE__ */ new Set([ownerCtx.canonicalKey]);
+  const seen = /* @__PURE__ */ new Set();
+  const hints = [];
+  for (const raw of uuids) {
+    const uuid = raw.toLowerCase();
+    if (seen.has(uuid)) continue;
+    seen.add(uuid);
+    const others = findUuidInOtherGraphs(allContexts, exclude, uuid);
+    if (others.length > 0) {
+      hints.push(
+        `\u63D0\u793A\uFF1AUUID \`${uuid}\` \u4E0D\u5728\u5F53\u524D\u56FE\u8C31 [${ownerCtx.displayName}]\uFF0C\u4F46\u5B58\u5728\u4E8E\u5176\u4ED6\u5DF2\u52A0\u8F7D\u56FE\u8C31\uFF08${others.join("\u3001")}\uFF09\u3002Tine / Logseq \u4E0D\u4F1A\u8DE8\u56FE\u8C31\u6E32\u67D3\u5F15\u7528\u3002`
+      );
+    }
+  }
+  return hints;
+}
+
+// cli-read-commands.ts
+function cmdBlockRef(args, contexts) {
+  const { positional, opts } = args;
+  const graphSelector = str(opts.graph);
+  const isMulti = contexts.length > 1;
+  const maxDepth = Math.trunc(parseNonNegativeNumber(opts.depth, "--depth", 3));
+  if (str(opts.file) && opts.start !== void 0) {
+    const rawStart = num(opts.start);
+    if (rawStart === void 0 || rawStart < 1) {
+      throw new Error(`\u53C2\u6570 --start \u5FC5\u987B\u662F >= 1 \u7684\u884C\u53F7\uFF0C\u6536\u5230\uFF1A${String(opts.start)}`);
+    }
+    const rawEnd = opts.end !== void 0 ? num(opts.end) : void 0;
+    if (opts.end !== void 0 && (rawEnd === void 0 || rawEnd < 1)) {
+      throw new Error(`\u53C2\u6570 --end \u5FC5\u987B\u662F >= 1 \u7684\u884C\u53F7\uFF0C\u6536\u5230\uFF1A${String(opts.end)}`);
+    }
+    if (rawEnd !== void 0 && rawEnd < rawStart) {
+      throw new Error(`\u53C2\u6570 --end\uFF08${rawEnd}\uFF09\u4E0D\u80FD\u5C0F\u4E8E --start\uFF08${rawStart}\uFF09`);
+    }
+    const resolved = resolveCliFile(contexts, str(opts.file), graphSelector, opts);
+    const { ctx, rel, absPath, displayPath } = resolved;
+    const lineContent = fs4.readFileSync(absPath, "utf8");
+    const lineParsed = parseMarkdown(rel, lineContent, { tabSize: 4 });
+    const startLine = Math.trunc(rawStart) - 1;
+    if (startLine >= lineParsed.lines.length) {
+      throw new Error(
+        `\u8D77\u59CB\u884C ${startLine + 1} \u8D85\u51FA\u8BE5\u7B14\u8BB0\uFF08\u5171 ${lineParsed.lines.length} \u884C\uFF09`
+      );
+    }
+    const endLine = rawEnd !== void 0 ? Math.trunc(rawEnd) - 1 : Math.max(0, lineParsed.lines.length - 1);
+    const slice = sliceLines(lineParsed, startLine, endLine);
+    if (slice.lines.length === 0) {
+      throw new Error(`\u8BF7\u6C42\u7684\u884C\u8303\u56F4\u8D85\u51FA\u8BE5\u7B14\u8BB0\uFF08\u5171 ${lineParsed.lines.length} \u884C\uFF09`);
+    }
+    const lineStart = [rel];
+    const missingInOwner = [];
+    for (const hit of slice.references) {
+      const targets = ownGet(ctx.index.ids, hit.uuid) ?? [];
+      if (targets.length > 0) {
+        for (const target of targets) lineStart.push(target);
+      } else {
+        missingInOwner.push(hit.uuid);
+      }
+    }
+    const lineGraph = loadPartial(ctx.root, ctx.index, lineStart, maxDepth);
+    const lineBudget = parsePositiveInt(opts.max, "--max", 2e4);
+    const lineResult = buildExpandedNoteWithBudget(
+      { lines: slice.lines, references: slice.references },
+      {
+        includeHeader: false,
+        maxChars: lineBudget,
+        resolve: (uuid) => resolveBlock(lineGraph, uuid, {
+          includeChildren: true,
+          maxDepth,
+          maxChars: Math.min(lineBudget, 8e3)
+        }).text
+      }
+    );
+    const header = [
+      `${displayPath} \u7B2C ${slice.startLine + 1}\u2013${slice.endLine + 1} \u884C\uFF08\u5171 ${slice.lines.length} \u884C\uFF09`,
+      slice.expanded ? "\uFF08\u5DF2\u5BF9\u9F50\u5230\u5B8C\u6574\u5757\u8FB9\u754C\uFF09" : "",
+      `\u672C\u8303\u56F4\u5185 ${slice.absoluteReferences.length} \u5904\u5F15\u7528\uFF0C\u5C55\u5F00 ${lineResult.expandedCount} \u5904\u3002`
+    ].filter(Boolean).join("\n");
+    if (opts.verbose) console.error(`[${ctx.displayName}] ${ctx.note}`);
+    const crossHints = formatCrossGraphHints(contexts, ctx, missingInOwner);
+    const suffix = crossHints.length > 0 ? `
+
+${crossHints.join("\n")}` : "";
+    console.log(
+      `${header}
+
+\u2500\u2500 \u7B2C ${slice.startLine + 1}\u2013${slice.endLine + 1} \u884C\u539F\u6587 \u2500\u2500
+${lineResult.text}${suffix}`
+    );
+    if (lineResult.skipped.length > 0) {
+      console.error(
+        `
+[\u9884\u7B97\u4E0D\u8DB3\uFF0C${lineResult.skipped.length} \u5904\u5F15\u7528\u672A\u5C55\u5F00\u3002\u7F29\u5C0F\u884C\u8303\u56F4\uFF0C\u6216\u7528 blockRef \u6309 UUID \u5355\u72EC\u8BFB\u3002]`
+      );
+    }
+    return;
+  }
+  const uuids = dedupeUuids(positional);
+  if (uuids.length === 0) {
+    if (str(opts.file)) {
+      throw new Error(
+        '\u6309\u884C\u8BFB\u9700\u8981 --start\uFF1A\u4F8B\u5982 blockRef --file "pages/\u793A\u4F8B\u7B14\u8BB0.md" --start 100 --end 120'
+      );
+    }
+    throw new Error("\u9700\u8981\u81F3\u5C11\u4E00\u4E2A UUID\uFF0C\u6216\u7528 --file + --start \u6309\u884C\u8BFB");
+  }
+  const scoped = resolveScopedContexts(contexts, graphSelector);
+  const totalBudget = parsePositiveInt(opts.max, "--max", 6e4);
+  const findMissing = () => uuids.filter((u) => !scoped.some((ctx) => (ownGet(ctx.index.ids, u)?.length ?? 0) > 0));
+  let missing = findMissing();
+  if (missing.length > 0 && !opts.fresh) {
+    for (const ctx of scoped) {
+      refreshGraphContext(ctx, { ...opts, fresh: true });
+    }
+    missing = findMissing();
+  }
+  if (opts.verbose) {
+    for (const ctx of scoped) {
+      console.error(`[${ctx.displayName}] ${ctx.note}`);
+    }
+  }
+  if (!isMulti || scoped.length === 1) {
+    const ctx = scoped[0];
+    const rels = [];
+    for (const u of uuids) {
+      const list = ownGet(ctx.index.ids, u);
+      if (list && list.length > 0) rels.push(...list);
+    }
+    const graph = loadPartial(ctx.root, ctx.index, rels, maxDepth);
+    const results = resolveBlocks(graph, uuids, {
+      includeChildren: !opts.compact,
+      compact: !!opts.compact,
+      maxDepth,
+      maxChars: totalBudget
+    });
+    const sections2 = results.map((r) => r.text);
+    if (missing.length > 0) {
+      const hintLines = isMulti ? missing.map((u) => {
+        const others = findUuidInOtherGraphs(
+          contexts,
+          /* @__PURE__ */ new Set([ctx.canonicalKey]),
+          u
+        );
+        return others.length > 0 ? `- ${u}\uFF08\u63D0\u793A\uFF1A\u5B58\u5728\u4E8E\u5176\u4ED6\u5DF2\u52A0\u8F7D\u56FE\u8C31\uFF1A${others.join("\u3001")}\uFF0C\u8DE8\u56FE\u8C31\u4E0D\u6E32\u67D3\uFF09` : `- ${u}`;
+      }) : missing.map((u) => `- ${u}`);
+      sections2.push(
+        `\u4EE5\u4E0B UUID \u5728${isMulti ? `\u56FE\u8C31 [${ctx.displayName}]` : "\u7B14\u8BB0\u5E93"}\u4E2D\u4E0D\u5B58\u5728\uFF08\u53EF\u80FD\u662F\u8FC7\u671F\u5F15\u7528\uFF09\uFF1A
+${hintLines.join("\n")}`
+      );
+    }
+    console.log(sections2.join("\n\n"));
+    return;
+  }
+  let remainingBudget = totalBudget;
+  const sections = [];
+  const scopedKeys = new Set(scoped.map((c) => c.canonicalKey));
+  for (const uuid of uuids) {
+    if (remainingBudget <= 0) {
+      sections.push("\uFF08\u672C\u6B21\u8C03\u7528\u7684\u8F93\u51FA\u9884\u7B97\u5DF2\u7528\u5C3D\uFF0C\u540E\u7EED UUID \u672A\u89E3\u6790\u3002\uFF09");
+      break;
+    }
+    const matchingCtxs = scoped.filter((ctx) => (ownGet(ctx.index.ids, uuid)?.length ?? 0) > 0);
+    if (matchingCtxs.length === 0) {
+      continue;
+    }
+    for (const ctx of matchingCtxs) {
+      if (remainingBudget <= 0) {
+        break;
+      }
+      const rels = ownGet(ctx.index.ids, uuid) ?? [];
+      const graph = loadPartial(ctx.root, ctx.index, rels, maxDepth);
+      const res = resolveBlock(graph, uuid, {
+        includeChildren: !opts.compact,
+        compact: !!opts.compact,
+        maxDepth,
+        maxChars: remainingBudget
+      });
+      if (!res.text) {
+        remainingBudget = 0;
+        break;
+      }
+      const entryText = `**[${ctx.displayName}]**
+
+${res.text}`;
+      sections.push(entryText);
+      remainingBudget = Math.max(0, remainingBudget - res.text.length);
+      if (res.truncated && remainingBudget === 0) {
+        break;
+      }
+    }
+  }
+  if (missing.length > 0) {
+    const hintLines = missing.map((u) => {
+      const others = findUuidInOtherGraphs(contexts, scopedKeys, u);
+      return others.length > 0 ? `- ${u}\uFF08\u63D0\u793A\uFF1A\u5B58\u5728\u4E8E\u5176\u4ED6\u5DF2\u52A0\u8F7D\u56FE\u8C31\uFF1A${others.join("\u3001")}\uFF0C\u8DE8\u56FE\u8C31\u4E0D\u6E32\u67D3\uFF09` : `- ${u}`;
+    });
+    sections.push(
+      `\u4EE5\u4E0B UUID \u5728\u76EE\u6807\u56FE\u8C31\u4E2D\u4E0D\u5B58\u5728\uFF08\u53EF\u80FD\u662F\u8FC7\u671F\u5F15\u7528\uFF09\uFF1A
+${hintLines.join("\n")}`
+    );
+  }
+  console.log(sections.join("\n\n"));
+}
+function cmdBlockNote(args, contexts) {
+  const { positional, opts } = args;
+  const graphSelector = str(opts.graph);
+  const resolved = resolveCliFile(contexts, positional[0] ?? "", graphSelector, opts);
+  const { ctx, rel, absPath, displayPath } = resolved;
+  const content = fs4.readFileSync(absPath, "utf8");
+  const parsed = parseMarkdown(rel, content, { tabSize: 4 });
+  const start = [rel];
+  for (const hit of parsed.references) {
+    for (const target of ownGet(ctx.index.ids, hit.uuid) ?? []) start.push(target);
+  }
+  const maxDepth = Math.trunc(parseNonNegativeNumber(opts.depth, "--depth", 3));
+  const graph = loadPartial(ctx.root, ctx.index, start, maxDepth);
+  if (opts.summary) {
+    const parts = [
+      `# ${displayPath}`,
+      `${parsed.lines.length} \u884C\u539F\u6587\uFF0C\u5171 ${parsed.references.length} \u5904\u5757\u5F15\u7528\u3002`
+    ];
+    if (parsed.references.length === 0) {
+      parts.push("\u8FD9\u7BC7\u7B14\u8BB0\u6CA1\u6709\u5757\u5F15\u7528\u3002");
+      console.log(parts.join("\n\n"));
+      return;
+    }
+    parts.push(
+      "\u6BCF\u5904\u5F15\u7528\u53EA\u7ED9\u76EE\u6807\u5757\u9996\u884C\u4E0E\u89C4\u6A21\u3002\u8981\u8BFB\u5168\u6587\u7528 blockRef \u4F20 UUID\uFF0C\u6216\u6309\u884C\u8BFB\u7528 --start/--end\u3002"
+    );
+    const items = [];
+    const excludeOwner = /* @__PURE__ */ new Set([ctx.canonicalKey]);
+    for (const hit of parsed.references) {
+      const targets = ownGet(ctx.index.ids, hit.uuid) ?? [];
+      if (targets.length === 0) {
+        const others = contexts.length > 1 ? findUuidInOtherGraphs(contexts, excludeOwner, hit.uuid) : [];
+        const hint = others.length > 0 ? `\uFF08\u6CE8\uFF1A\u5B58\u5728\u4E8E\u56FE\u8C31 ${others.join("\u3001")}\uFF0C\u8DE8\u56FE\u8C31\u4E0D\u6E32\u67D3\uFF09` : "";
+        items.push(`- \u7B2C ${hit.line + 1} \u884C \`${hit.uuid}\` \u2192 \u26A0 \u76EE\u6807\u5757\u4E0D\u5B58\u5728${hint}`);
+        continue;
+      }
+      const targetRel = targets[0];
+      const targetParsed = graph.getParsedFile(targetRel);
+      if (!targetParsed) {
+        items.push(`- \u7B2C ${hit.line + 1} \u884C \`${hit.uuid}\` \u2192 \uFF08\u5757\u6570\u636E\u7F3A\u5931\uFF09`);
+        continue;
+      }
+      const blockIndex = (targetParsed.blocksById.get(hit.uuid) ?? [])[0];
+      if (blockIndex === void 0) {
+        items.push(`- \u7B2C ${hit.line + 1} \u884C \`${hit.uuid}\` \u2192 \u26A0 \u76EE\u6807\u5757\u4E0D\u5B58\u5728`);
+        continue;
+      }
+      const block = targetParsed.blocks[blockIndex];
+      const title = block ? getBlockTitle(block.ownLines[0] ?? "") : "";
+      const size = block ? measureSubtree(targetParsed, blockIndex) : { lines: 0, chars: 0 };
+      const childCount = block ? block.children.length : 0;
+      const dup = targets.length > 1 ? `\uFF08\u53E6\u6709 ${targets.length - 1} \u5904\u91CD\u590D\u5B9A\u4E49\uFF09` : "";
+      items.push(
+        `- \u7B2C ${hit.line + 1} \u884C \`${hit.uuid}\` \u2192 ${title} (${childCount} \u5B50\u5757, ${size.chars} \u5B57\u7B26)${dup}`
+      );
+    }
+    parts.push(items.join("\n"));
+    const body = parts.join("\n\n");
+    const cap = 20600;
+    if (body.length > cap) {
+      const kept = body.slice(0, cap);
+      const lastBreak = kept.lastIndexOf("\n");
+      const clipped = lastBreak > 0 ? kept.slice(0, lastBreak) : kept;
+      const shown = clipped.split("\n").filter((l) => l.startsWith("- \u7B2C ")).length;
+      console.log(
+        clipped + `
+
+\u26A0 \u5171 ${parsed.references.length} \u5904\u5F15\u7528\uFF0C\u53EA\u663E\u793A\u4E86 ${shown} \u5904\uFF08\u8F93\u51FA\u4E0A\u9650\uFF09\u3002\u8981\u770B\u5B8C\u6574\u6E05\u5355\uFF0C\u6309\u884C\u5206\u6BB5\u8BFB\u8FD9\u7BC7\u7B14\u8BB0\uFF0C\u6216\u7528 blockRef \u9010\u4E2A\u8BFB\u3002`
+      );
+      return;
+    }
+    if (opts.verbose) console.error(`[${ctx.displayName}] ${ctx.note}`);
+    console.log(body);
+    return;
+  }
+  const budget = parsePositiveInt(opts.max, "--max", 6e4);
+  const missingInOwner = parsed.references.filter((hit) => (ownGet(ctx.index.ids, hit.uuid)?.length ?? 0) === 0).map((hit) => hit.uuid);
+  const result = buildExpandedNoteWithBudget(
+    { lines: parsed.lines, references: parsed.references },
+    {
+      includeHeader: true,
+      fileName: displayPath,
+      maxChars: budget,
+      resolve: (uuid) => resolveBlock(graph, uuid, {
+        includeChildren: true,
+        maxDepth,
+        maxChars: Math.min(budget, 8e3)
+      }).text
+    }
+  );
+  if (opts.verbose) console.error(`[${ctx.displayName}] ${ctx.note}`);
+  const crossHints = formatCrossGraphHints(contexts, ctx, missingInOwner);
+  const suffix = crossHints.length > 0 ? `
+
+${crossHints.join("\n")}` : "";
+  console.log(`${result.text}${suffix}`);
+  if (result.skipped.length > 0) {
+    console.error(
+      `
+[\u9884\u7B97\u4E0D\u8DB3\uFF0C${result.skipped.length} \u5904\u5F15\u7528\u672A\u5C55\u5F00\uFF0C\u884C\u53F7\uFF1A${result.skipped.map((s) => s.line + 1).join(", ")}]`
+    );
+  }
+}
+
+// cli-query-commands.ts
+var fs5 = __toESM(require("node:fs"));
+var path6 = __toESM(require("node:path"));
+
 // src/core/refText.ts
 function stripReferenceMarks(text) {
   return text.replace(/\{\{\s*embed\s*\(\(\s*[^\s()]{20,}\s*\)\)\s*\}\}/gi, "").replace(/\(\(\s*[^\s()]{20,}\s*\)\)/g, "").trim();
@@ -1383,8 +2801,8 @@ function searchBlocks(index, options) {
   const limit = Math.max(1, Math.min(options.limit ?? 10, 200));
   const paths = options.filePath ? [options.filePath] : [.../* @__PURE__ */ new Set([...index.listFiles(), ...options.overrides?.keys() ?? []])];
   const candidates = [];
-  for (const path3 of paths) {
-    const parsed = options.overrides?.get(path3) ?? index.getParsedFile(path3);
+  for (const path7 of paths) {
+    const parsed = options.overrides?.get(path7) ?? index.getParsedFile(path7);
     if (!parsed) {
       continue;
     }
@@ -1423,7 +2841,7 @@ function searchBlocks(index, options) {
       const uuid = block.id;
       const invalidId = anyId && !uuid ? anyId : void 0;
       candidates.push({
-        path: path3,
+        path: path7,
         blockIndex,
         startLine: block.startLine,
         title,
@@ -1840,7 +3258,7 @@ function buildOwnLineIndex(parsed) {
 }
 function buildDefinitionMap(parsed, index) {
   const map = /* @__PURE__ */ new Map();
-  const addFile2 = (path3, file) => {
+  const addFile2 = (path7, file) => {
     for (const [uuid, blockIndexes] of file.blocksById) {
       const list = map.get(uuid) ?? [];
       for (const blockIndex of blockIndexes) {
@@ -1850,7 +3268,7 @@ function buildDefinitionMap(parsed, index) {
         }
         const firstLine = file.lines[block.startLine] ?? "";
         list.push({
-          path: path3,
+          path: path7,
           blockIndex,
           startLine: block.startLine,
           implicit: parseSourceBlockLine(firstLine) === null,
@@ -1861,13 +3279,13 @@ function buildDefinitionMap(parsed, index) {
     }
   };
   addFile2(parsed.path, parsed);
-  for (const path3 of index.listFiles()) {
-    if (path3 === parsed.path) {
+  for (const path7 of index.listFiles()) {
+    if (path7 === parsed.path) {
       continue;
     }
-    const file = index.getParsedFile(path3);
+    const file = index.getParsedFile(path7);
     if (file) {
-      addFile2(path3, file);
+      addFile2(path7, file);
     }
   }
   return map;
@@ -2030,111 +3448,6 @@ function auditReferences(parsed, index, options = {}) {
   return result;
 }
 
-// src/core/lineSlice.ts
-function alignToBlocks(parsed, startLine, endLine) {
-  let alignedStart = startLine;
-  let ownerOfStart = -1;
-  for (let index = 0; index < parsed.blocks.length; index++) {
-    const block = parsed.blocks[index];
-    if (!block) {
-      continue;
-    }
-    if (startLine >= block.startLine && startLine <= block.endLine) {
-      if (ownerOfStart === -1 || block.indent >= (parsed.blocks[ownerOfStart]?.indent ?? -1)) {
-        ownerOfStart = index;
-      }
-    }
-  }
-  if (ownerOfStart >= 0) {
-    const owner = parsed.blocks[ownerOfStart];
-    if (owner && owner.startLine < alignedStart) {
-      alignedStart = owner.startLine;
-    }
-  }
-  let alignedEnd = endLine;
-  let ownerOfEnd = -1;
-  for (let index = 0; index < parsed.blocks.length; index++) {
-    const block = parsed.blocks[index];
-    if (!block) {
-      continue;
-    }
-    if (endLine >= block.startLine && endLine <= block.endLine) {
-      if (ownerOfEnd === -1 || block.indent >= (parsed.blocks[ownerOfEnd]?.indent ?? -1)) {
-        ownerOfEnd = index;
-      }
-    }
-  }
-  if (ownerOfEnd >= 0) {
-    const owner = parsed.blocks[ownerOfEnd];
-    if (owner && owner.endLine > alignedEnd) {
-      alignedEnd = owner.endLine;
-    }
-  }
-  const blockIndexes = [];
-  for (let index = 0; index < parsed.blocks.length; index++) {
-    const block = parsed.blocks[index];
-    if (!block) {
-      continue;
-    }
-    if (block.endLine < alignedStart || block.startLine > alignedEnd) {
-      continue;
-    }
-    blockIndexes.push(index);
-  }
-  return { startLine: alignedStart, endLine: alignedEnd, blockIndexes };
-}
-function sliceLines(parsed, startLine, endLine, options = {}) {
-  const total = parsed.lines.length;
-  let from = Math.max(0, Math.min(startLine, endLine));
-  let to = Math.min(total - 1, Math.max(startLine, endLine));
-  if (from > to || total === 0) {
-    return {
-      startLine: 0,
-      endLine: -1,
-      expanded: false,
-      lines: [],
-      references: [],
-      absoluteReferences: [],
-      blockIndexes: []
-    };
-  }
-  const expand = options.expandToBlockBoundary ?? true;
-  let blockIndexes = [];
-  const requestedFrom = from;
-  const requestedTo = to;
-  if (expand) {
-    const aligned = alignToBlocks(parsed, from, to);
-    from = Math.max(0, Math.min(aligned.startLine, total - 1));
-    to = Math.min(total - 1, Math.max(aligned.endLine, from));
-    blockIndexes = aligned.blockIndexes;
-  } else {
-    for (let index = 0; index < parsed.blocks.length; index++) {
-      const block = parsed.blocks[index];
-      if (!block) {
-        continue;
-      }
-      if (block.endLine < from || block.startLine > to) {
-        continue;
-      }
-      blockIndexes.push(index);
-    }
-  }
-  const absoluteReferences = parsed.references.filter((hit) => hit.line >= from && hit.line <= to);
-  const references = absoluteReferences.map((hit) => ({
-    ...hit,
-    line: hit.line - from
-  }));
-  return {
-    startLine: from,
-    endLine: to,
-    expanded: from !== requestedFrom || to !== requestedTo,
-    lines: parsed.lines.slice(from, to + 1),
-    references,
-    absoluteReferences,
-    blockIndexes
-  };
-}
-
 // src/core/noteOutline.ts
 function computeSectionRanges(parsed) {
   const ranges = /* @__PURE__ */ new Map();
@@ -2292,720 +3605,521 @@ function renderOutline(entries, options = {}) {
   return lines.join("\n");
 }
 
-// index-store.ts
-var fs = __toESM(require("node:fs"));
-var path = __toESM(require("node:path"));
-var INDEX_VERSION = 2;
-var SKIP_DIRS = /* @__PURE__ */ new Set([
-  "logseq",
-  "assets",
-  "dist",
-  "node_modules",
-  ".git",
-  ".obsidian",
-  ".recycle",
-  ".tine-trash",
-  "bak"
-]);
-var NOTE_DIR_NAMES = ["pages", "journals"];
-function walkMarkdown(root) {
-  const out = [];
-  const visit = (abs, rel) => {
-    let items;
-    try {
-      items = fs.readdirSync(abs, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of items) {
-      if (e.name.startsWith(".")) continue;
-      const a = path.join(abs, e.name);
-      const r = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) {
-        if (!SKIP_DIRS.has(e.name)) visit(a, r);
-      } else if (e.name.toLowerCase().endsWith(".md")) {
-        out.push({ abs: a, rel: r });
-      }
-    }
-  };
-  let rootItems;
-  try {
-    rootItems = fs.readdirSync(root, { withFileTypes: true });
-  } catch {
-    return out;
-  }
-  const noteDirs = [];
-  for (const e of rootItems) {
-    if (!e.isDirectory() || e.name.startsWith(".")) continue;
-    if (NOTE_DIR_NAMES.includes(e.name.toLowerCase())) noteDirs.push(e.name);
-  }
-  if (noteDirs.length > 0) {
-    for (const name of noteDirs) visit(path.join(root, name), name);
-    return out;
-  }
-  visit(root, "");
-  return out;
-}
-function emptyIndex(root) {
-  return {
-    version: INDEX_VERSION,
-    builtAt: 0,
-    root,
-    files: {},
-    ids: {},
-    refs: {},
-    byFile: {}
-  };
-}
-function addFile(index, entry) {
-  let content;
-  try {
-    content = fs.readFileSync(entry.abs, "utf8");
-  } catch {
+// cli-query-commands.ts
+function cmdIndex(contexts, skippedRoots) {
+  if (contexts.length === 1) {
+    const ctx = contexts[0];
+    const payload2 = {
+      note: ctx.note,
+      root: ctx.root,
+      cache: ctx.cachePath,
+      files: Object.keys(ctx.index.files).length,
+      ids: Object.keys(ctx.index.ids).length,
+      refs: Object.keys(ctx.index.refs).length,
+      indexKB: indexSizeKB(ctx.index),
+      builtAt: new Date(ctx.index.builtAt).toISOString()
+    };
+    if (skippedRoots.length > 0) payload2.skippedRoots = skippedRoots;
+    console.log(JSON.stringify(payload2, null, 2));
     return;
   }
-  const parsed = parseMarkdown(entry.rel, content, { tabSize: 4 });
-  const ids = [];
-  for (const uuid of parsed.blocksById.keys()) {
-    ids.push(uuid);
-    const list = index.ids[uuid];
-    if (list) {
-      if (!list.includes(entry.rel)) list.push(entry.rel);
-    } else {
-      index.ids[uuid] = [entry.rel];
-    }
-  }
-  const refs = [];
-  for (const hit of parsed.references) {
-    const list = index.refs[hit.uuid];
-    if (list) {
-      list.push([entry.rel, hit.line]);
-    } else {
-      index.refs[hit.uuid] = [[entry.rel, hit.line]];
-    }
-    if (!refs.includes(hit.uuid)) refs.push(hit.uuid);
-  }
-  index.byFile[entry.rel] = { ids, refs };
+  const graphs = contexts.map((ctx) => ({
+    displayName: ctx.displayName,
+    root: ctx.root,
+    cache: ctx.cachePath,
+    note: ctx.note,
+    files: Object.keys(ctx.index.files).length,
+    ids: Object.keys(ctx.index.ids).length,
+    refs: Object.keys(ctx.index.refs).length,
+    indexKB: indexSizeKB(ctx.index),
+    builtAt: new Date(ctx.index.builtAt).toISOString()
+  }));
+  const payload = {
+    graphsCount: graphs.length,
+    totalFiles: graphs.reduce((sum, g) => sum + g.files, 0),
+    totalIds: graphs.reduce((sum, g) => sum + g.ids, 0),
+    totalRefs: graphs.reduce((sum, g) => sum + g.refs, 0),
+    totalIndexKB: graphs.reduce((sum, g) => sum + g.indexKB, 0),
+    graphs
+  };
+  if (skippedRoots.length > 0) payload.skippedRoots = skippedRoots;
+  console.log(JSON.stringify(payload, null, 2));
 }
-function removeFileEntries(index, rel) {
-  const rec = index.byFile[rel];
-  if (!rec) return;
-  for (const uuid of rec.ids) {
-    const list = index.ids[uuid];
-    if (!list) continue;
-    const rest = list.filter((p) => p !== rel);
-    if (rest.length > 0) index.ids[uuid] = rest;
-    else delete index.ids[uuid];
+function cmdStats(contexts, skippedRoots) {
+  const statOf = (ctx) => ({
+    displayName: ctx.displayName,
+    note: ctx.note,
+    root: ctx.root,
+    cache: ctx.cachePath,
+    files: Object.keys(ctx.index.files).length,
+    blocksWithId: Object.keys(ctx.index.ids).length,
+    referencedTargets: Object.keys(ctx.index.refs).length,
+    referenceCount: Object.values(ctx.index.refs).reduce((n, list) => n + list.length, 0),
+    duplicateIds: Object.values(ctx.index.ids).filter((list) => list.length > 1).length,
+    danglingRefs: Object.keys(ctx.index.refs).filter((u) => !(u in ctx.index.ids)).length,
+    indexKB: indexSizeKB(ctx.index),
+    builtAt: new Date(ctx.index.builtAt).toISOString()
+  });
+  if (contexts.length === 1) {
+    const s = statOf(contexts[0]);
+    const payload2 = {
+      note: s.note,
+      root: s.root,
+      cache: s.cache,
+      files: s.files,
+      blocksWithId: s.blocksWithId,
+      referencedTargets: s.referencedTargets,
+      referenceCount: s.referenceCount,
+      duplicateIds: s.duplicateIds,
+      danglingRefs: s.danglingRefs,
+      indexKB: s.indexKB,
+      builtAt: s.builtAt
+    };
+    if (skippedRoots.length > 0) payload2.skippedRoots = skippedRoots;
+    console.log(JSON.stringify(payload2, null, 2));
+    return;
   }
-  for (const uuid of rec.refs) {
-    const list = index.refs[uuid];
-    if (!list) continue;
-    const rest = list.filter(([p]) => p !== rel);
-    if (rest.length > 0) index.refs[uuid] = rest;
-    else delete index.refs[uuid];
-  }
-  delete index.byFile[rel];
+  const graphs = contexts.map(statOf);
+  const payload = {
+    graphsCount: graphs.length,
+    totalFiles: graphs.reduce((sum, g) => sum + g.files, 0),
+    totalBlocksWithId: graphs.reduce((sum, g) => sum + g.blocksWithId, 0),
+    totalReferenceCount: graphs.reduce((sum, g) => sum + g.referenceCount, 0),
+    totalDuplicateIds: graphs.reduce((sum, g) => sum + g.duplicateIds, 0),
+    totalDanglingRefs: graphs.reduce((sum, g) => sum + g.danglingRefs, 0),
+    totalIndexKB: graphs.reduce((sum, g) => sum + g.indexKB, 0),
+    graphs
+  };
+  if (skippedRoots.length > 0) payload.skippedRoots = skippedRoots;
+  console.log(JSON.stringify(payload, null, 2));
 }
-function refreshIndex(root, prev, options = {}) {
-  const startedAt = Date.now();
-  const ttlMs = options.ttlMs ?? 3e4;
-  const force = options.force ?? false;
-  if (!force && prev && prev.version === INDEX_VERSION && prev.root === root && Date.now() - prev.builtAt < ttlMs) {
-    return { index: prev, checked: 0, changed: 0, rebuilt: false, elapsedMs: 0 };
+function formatBacklinkEntries(root, refs, headingPrefix) {
+  const byFile = /* @__PURE__ */ new Map();
+  for (const [rel, line] of refs) {
+    const list = byFile.get(rel) ?? [];
+    list.push(line);
+    byFile.set(rel, list);
   }
-  const entries = walkMarkdown(root);
-  const current2 = {};
-  for (const e of entries) {
+  const out = [];
+  for (const [rel, lines] of byFile) {
+    out.push(`${headingPrefix} ${rel}\uFF08${lines.length} \u5904\uFF09`);
+    let fileLines = [];
     try {
-      const st = fs.statSync(e.abs);
-      current2[e.rel] = [Math.floor(st.mtimeMs), st.size];
+      fileLines = fs5.readFileSync(path6.join(root, rel), "utf8").split("\n");
     } catch {
     }
+    for (const line of lines.sort((a, b) => a - b)) {
+      const text = (fileLines[line] ?? "").trim().slice(0, 160);
+      out.push(`- \u7B2C ${line + 1} \u884C${text ? `\uFF1A${text}` : ""}`);
+    }
+    out.push("");
   }
-  if (!prev || prev.version !== INDEX_VERSION || prev.root !== root) {
-    const index2 = emptyIndex(root);
-    for (const e of entries) addFile(index2, e);
-    index2.files = current2;
-    index2.builtAt = Date.now();
-    return {
-      index: index2,
-      checked: entries.length,
-      changed: entries.length,
-      rebuilt: true,
-      elapsedMs: Date.now() - startedAt
+  return out;
+}
+function cmdBlockBacklinks(args, contexts) {
+  const { positional, opts } = args;
+  const uuid = normalizeUuidInput(positional[0] ?? "");
+  if (!uuid) {
+    throw new Error("\u7F3A\u5C11\u5757 UUID\uFF1A\u4F8B\u5982 blockBacklinks 66c73a56-ddda-44d2-80dd-009e44406fd4");
+  }
+  const scoped = resolveScopedContexts(contexts, str(opts.graph));
+  if (opts.verbose) {
+    for (const ctx of scoped) console.error(`[${ctx.displayName}] ${ctx.note}`);
+  }
+  if (contexts.length === 1 || scoped.length === 1) {
+    const ctx = scoped[0];
+    const refs = ownGet(ctx.index.refs, uuid) ?? [];
+    if (refs.length === 0) {
+      console.log(`\u6CA1\u6709\u627E\u5230\u5F15\u7528 ${uuid} \u7684\u5730\u65B9\u3002`);
+      return;
+    }
+    const out2 = [`${uuid} \u88AB ${refs.length} \u5904\u5F15\u7528\uFF1A`, "", ...formatBacklinkEntries(ctx.root, refs, "##")];
+    console.log(out2.join("\n"));
+    return;
+  }
+  const active = scoped.map((ctx) => ({
+    ctx,
+    defs: ownGet(ctx.index.ids, uuid) ?? [],
+    refs: ownGet(ctx.index.refs, uuid) ?? []
+  })).filter((item) => item.defs.length > 0 || item.refs.length > 0);
+  if (active.length === 0) {
+    console.log(`\u5728\u5DF2\u52A0\u8F7D\u7684 ${scoped.length} \u4E2A\u56FE\u8C31\u4E2D\u90FD\u6CA1\u6709\u627E\u5230 ${uuid} \u7684\u5B9A\u4E49\u6216\u5F15\u7528\u3002`);
+    return;
+  }
+  const totalRefs = active.reduce((sum, item) => sum + item.refs.length, 0);
+  const out = [`${uuid} \u5728 ${active.length} \u4E2A\u56FE\u8C31\u4E2D\u6709\u5173\u8054\uFF08\u5171 ${totalRefs} \u5904\u5F15\u7528\uFF09\uFF1A`, ""];
+  for (const { ctx, defs, refs } of active) {
+    const defStatus = defs.length > 0 ? `\u6709\u5B9A\u4E49\uFF08${defs.join(", ")}\uFF09` : "\u65E0\u5B9A\u4E49\uFF08\u7591\u4F3C\u8DE8\u5E93\u6216\u60AC\u7A7A\u5F15\u7528\uFF09";
+    out.push(`## [${ctx.displayName}] \u2014 ${defStatus}\uFF0C${refs.length} \u5904\u5F15\u7528`);
+    if (refs.length > 0) {
+      out.push(...formatBacklinkEntries(ctx.root, refs, "###"));
+    } else {
+      out.push("");
+    }
+  }
+  console.log(out.join("\n"));
+}
+async function cmdBlockFind(args, contexts) {
+  const { positional, opts } = args;
+  const graphSelector = str(opts.graph);
+  const query = str(opts.query) ?? positional[0] ?? "";
+  const limit = parseLimit(opts.limit, 20, 200);
+  const headingsOnly = !!opts.headings;
+  const headingLevel = num(opts.level);
+  const fileOpt = str(opts.file);
+  const isMulti = contexts.length > 1;
+  if (opts.outline) {
+    if (!fileOpt) {
+      throw new Error('\u76EE\u5F55\u6A21\u5F0F\u9700\u8981 --file\uFF1A\u4F8B\u5982 --file "pages/\u793A\u4F8B\u7B14\u8BB0.md" --outline');
+    }
+    const resolved = resolveCliFile(contexts, fileOpt, graphSelector, opts);
+    const { ctx, rel, absPath, displayPath } = resolved;
+    const outlineContent = fs5.readFileSync(absPath, "utf8");
+    const outlineParsed = parseMarkdown(rel, outlineContent, { tabSize: 4 });
+    const outlineDepth = num(opts["outline-depth"]);
+    const outlineOptions = {
+      limit: parseLimit(opts.limit, 200, 500),
+      maxLevel: outlineDepth !== void 0 && outlineDepth >= 1 ? Math.min(Math.trunc(outlineDepth), 6) : void 0
     };
+    const entries = buildNoteOutline(outlineParsed, outlineOptions);
+    const collapsed = outlineWasCollapsed(outlineParsed, outlineOptions);
+    if (entries.length === 0) {
+      console.log("\u8BE5\u7B14\u8BB0\u6CA1\u6709\u6807\u9898\uFF0C\u4E5F\u6CA1\u6709\u53EF\u5217\u7684\u5757\u3002");
+      return;
+    }
+    const head = [
+      `${displayPath}\uFF1A${entries.length} \u6761\uFF0C${outlineParsed.lines.length} \u884C\uFF0C\u5171 ${outlineParsed.references.length} \u5904\u5757\u5F15\u7528\u3002`,
+      "\u683C\u5F0F\uFF1A`\u8D77\u59CB\u884C\u2013\u7ED3\u675F\u884C  # \u5C42\u7EA7 \u6807\u9898  \u5F15\u7528\u6570`\u3002\u628A\u884C\u8303\u56F4\u4EA4\u7ED9 blockRef --file --start/--end \u5373\u53EF\u7CBE\u8BFB\u90A3\u4E00\u8282\u3002"
+    ];
+    if (collapsed) {
+      head.push(
+        "\u8BE5\u7B14\u8BB0\u6807\u9898\u8F83\u591A\uFF0C\u53EA\u5217\u5230\u524D\u51E0\u7EA7\u3002\u8981\u770B\u66F4\u6DF1\u7684\u5C42\u7EA7\uFF0C\u52A0 --outline-depth 3\uFF08\u6216 4\uFF09\u3002"
+      );
+    }
+    if (opts.verbose) console.error(`[${ctx.displayName}] ${ctx.note}`);
+    console.log(head.join("\n") + "\n\n" + renderOutline(entries));
+    return;
   }
-  const index = prev;
-  let changed = 0;
-  for (const rel of Object.keys(index.files)) {
-    if (!(rel in current2)) {
-      removeFileEntries(index, rel);
-      delete index.files[rel];
-      changed++;
+  if (fileOpt) {
+    const resolved = resolveCliFile(contexts, fileOpt, graphSelector, opts);
+    const { ctx, rel } = resolved;
+    if (opts.verbose) console.error(`[${ctx.displayName}] ${ctx.note}`);
+    const graph = loadPartial(ctx.root, ctx.index, [rel], 0);
+    const hits = searchBlocks(graph, {
+      query,
+      filePath: rel,
+      headingsOnly,
+      headingLevel,
+      limit
+    });
+    if (hits.length === 0) {
+      console.log("\u6CA1\u6709\u5339\u914D\u7684\u5757\u3002");
+      return;
+    }
+    hits.forEach((h, i) => {
+      const id = h.uuid ? `id: ${h.uuid}` : h.invalidId ? `\u975E\u6CD5 id: ${h.invalidId}` : "no id";
+      const where = h.pathText ? `  \u2039 ${h.pathText}` : "";
+      const prefix = isMulti ? `[${ctx.displayName}] ` : "";
+      console.log(`${i + 1}. ${prefix}${h.path}:${h.startLine + 1}  ${h.title}  [${id}]${where}`);
+    });
+    return;
+  }
+  if (query.trim().length === 0) {
+    throw new Error("\u5168\u5E93\u641C\u7D22\u9700\u8981 --query\uFF1B\u53EA\u5217\u67D0\u7BC7\u7B14\u8BB0\u7684\u5927\u7EB2\u8BF7\u52A0 --file");
+  }
+  const scoped = resolveScopedContexts(contexts, graphSelector);
+  if (opts.verbose) {
+    for (const ctx of scoped) console.error(`[${ctx.displayName}] ${ctx.note}`);
+  }
+  const merged = [];
+  for (const ctx of scoped) {
+    const graph = await loadFull(ctx.root, ctx.excludeRoots);
+    const hits = searchBlocks(graph, { query, headingsOnly, headingLevel, limit });
+    for (const hit of hits) {
+      merged.push({ graphName: ctx.displayName, hit });
     }
   }
-  for (const e of entries) {
-    const old = index.files[e.rel];
-    const cur = current2[e.rel];
-    if (!cur) continue;
-    if (!old || old[0] !== cur[0] || old[1] !== cur[1]) {
-      removeFileEntries(index, e.rel);
-      addFile(index, e);
-      index.files[e.rel] = cur;
-      changed++;
+  if (merged.length === 0) {
+    console.log("\u6CA1\u6709\u5339\u914D\u7684\u5757\u3002");
+    return;
+  }
+  merged.sort(
+    (a, b) => b.hit.score - a.hit.score || a.graphName.localeCompare(b.graphName) || a.hit.path.localeCompare(b.hit.path) || a.hit.startLine - b.hit.startLine
+  );
+  merged.slice(0, limit).forEach(({ graphName, hit: h }, i) => {
+    const id = h.uuid ? `id: ${h.uuid}` : h.invalidId ? `\u975E\u6CD5 id: ${h.invalidId}` : "no id";
+    const where = h.pathText ? `  \u2039 ${h.pathText}` : "";
+    const prefix = isMulti ? `[${graphName}] ` : "";
+    console.log(`${i + 1}. ${prefix}${h.path}:${h.startLine + 1}  ${h.title}  [${id}]${where}`);
+  });
+}
+async function cmdBlockCheck(args, contexts) {
+  const { positional, opts } = args;
+  const resolved = resolveCliFile(contexts, positional[0] ?? "", str(opts.graph), opts);
+  const { ctx, rel } = resolved;
+  const graph = await loadFull(ctx.root, ctx.excludeRoots);
+  const parsed = graph.getParsedFile(rel);
+  if (!parsed) throw new Error(`\u672A\u627E\u5230\u6587\u4EF6: ${rel}`);
+  const audit = auditReferences(parsed, graph, {});
+  if (opts.verbose) console.error(`[${ctx.displayName}] ${ctx.note}`);
+  const payload = { file: rel, ...audit };
+  if (contexts.length > 1) {
+    payload.graphName = ctx.displayName;
+    payload.graphRoot = ctx.root;
+    const excludeOwner = /* @__PURE__ */ new Set([ctx.canonicalKey]);
+    const crossGraphHints = [];
+    for (const issue of audit.errors) {
+      if (issue.code !== "dangling-reference" || !issue.uuid || issue.line === void 0) continue;
+      const foundInGraphs = findUuidInOtherGraphs(contexts, excludeOwner, issue.uuid);
+      if (foundInGraphs.length > 0) {
+        crossGraphHints.push({
+          uuid: issue.uuid,
+          lineNumber: issue.line + 1,
+          foundInGraphs
+        });
+      }
+    }
+    if (crossGraphHints.length > 0) {
+      payload.crossGraphHints = crossGraphHints;
     }
   }
-  index.builtAt = Date.now();
-  return { index, checked: entries.length, changed, rebuilt: false, elapsedMs: Date.now() - startedAt };
+  console.log(JSON.stringify(payload, null, 2));
 }
-function readIndex(cachePath) {
-  try {
-    const data = JSON.parse(fs.readFileSync(cachePath, "utf8"));
-    if (data?.version !== INDEX_VERSION || typeof data.root !== "string") return null;
-    return data;
-  } catch {
-    return null;
+function cmdBlockNewId(args, contexts) {
+  const count = parseLimit(args.opts.count, 1, 20);
+  const generated = /* @__PURE__ */ new Set();
+  const isTaken = (u) => {
+    if (generated.has(u)) return true;
+    return contexts.some((ctx) => !!ownGet(ctx.index.ids, u));
+  };
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const uuid = generateBlockUuid({ isTaken });
+    generated.add(uuid);
+    out.push(
+      [
+        `uuid: ${uuid}`,
+        `id \u884C: ${formatIdPropertyLine(uuid, "  ")}`,
+        `\u884C\u5185\u5F15\u7528: ${formatBlockRef(uuid)}`,
+        `\u5D4C\u5165\u5F15\u7528: ${formatBlockRef(uuid, "embed")}`
+      ].join("\n")
+    );
   }
-}
-function writeIndex(cachePath, index) {
-  try {
-    fs.mkdirSync(path.dirname(cachePath), { recursive: true });
-    const tmp = `${cachePath}.tmp.${process.pid}`;
-    fs.writeFileSync(tmp, JSON.stringify(index));
-    fs.renameSync(tmp, cachePath);
-  } catch {
-  }
-}
-function indexSizeKB(index) {
-  return +(Buffer.byteLength(JSON.stringify(index)) / 1024).toFixed(0);
+  console.log(out.join("\n\n"));
 }
 
 // cli.ts
+var CLI_ZH_MESSAGES = {
+  "(not detected)": "\uFF08\u672A\u8BC6\u522B\uFF09",
+  'Graph root "{0}" is not loaded. Currently indexed graph roots:\n  - {1}': "\u56FE\u8C31\u6839\u76EE\u5F55\u300C{0}\u300D\u672A\u52A0\u8F7D\u3002\u5F53\u524D\u5DF2\u7D22\u5F15\u7684\u56FE\u8C31\u6839\u76EE\u5F55\uFF1A\n  - {1}",
+  'Path "{0}" is outside the specified graph root "{1}".': "\u8DEF\u5F84\u300C{0}\u300D\u4E0D\u5728\u6307\u5B9A\u7684\u56FE\u8C31\u6839\u76EE\u5F55\u300C{1}\u300D\u5185\u3002",
+  "Cannot read file: {0}\nCheck that the path is correct. Currently indexed graph roots:\n  - {1}": "\u65E0\u6CD5\u8BFB\u53D6\u6587\u4EF6\uFF1A{0}\n\u8BF7\u68C0\u67E5\u8DEF\u5F84\u662F\u5426\u6B63\u786E\u3002\u5F53\u524D\u5DF2\u7D22\u5F15\u7684\u56FE\u8C31\u6839\u76EE\u5F55\uFF1A\n  - {1}",
+  "Cannot read file: {0}\nCheck that the path is correct. The graph root is: {1}": "\u65E0\u6CD5\u8BFB\u53D6\u6587\u4EF6\uFF1A{0}\n\u8BF7\u68C0\u67E5\u8DEF\u5F84\u662F\u5426\u6B63\u786E\u3002\u56FE\u8C31\u6839\u76EE\u5F55\u662F\uFF1A{1}",
+  'Relative path "{0}" matches files in multiple graphs. Pass an absolute path or specify graphRoot to disambiguate:\n{1}': "\u76F8\u5BF9\u8DEF\u5F84\u300C{0}\u300D\u540C\u65F6\u547D\u4E2D\u4E86\u591A\u4E2A\u56FE\u8C31\u91CC\u7684\u6587\u4EF6\uFF0C\u8BF7\u4F20\u5165\u7EDD\u5BF9\u8DEF\u5F84\u6216\u6307\u5B9A --graph \u6D88\u6B67\uFF1A\n{1}",
+  'Cannot find "{0}" in any indexed graph. Check the path or pass an absolute path. Currently indexed graph roots:\n  - {1}': "\u5728\u4EFB\u4F55\u5DF2\u7D22\u5F15\u56FE\u8C31\u4E2D\u90FD\u627E\u4E0D\u5230\u300C{0}\u300D\u3002\u8BF7\u68C0\u67E5\u8DEF\u5F84\u6216\u4F20\u5165\u7EDD\u5BF9\u8DEF\u5F84\u3002\u5F53\u524D\u5DF2\u7D22\u5F15\u7684\u56FE\u8C31\u6839\u76EE\u5F55\uFF1A\n  - {1}"
+};
+function interpolate2(message, args) {
+  if (args.length === 0) return message;
+  return message.replace(/\{(\d+)\}/g, (placeholder, index) => {
+    const value = args[Number(index)];
+    return value === void 0 ? placeholder : String(value);
+  });
+}
+function installCliTranslator() {
+  setTranslator((message, ...args) => {
+    const template = Object.hasOwn(CLI_ZH_MESSAGES, message) ? CLI_ZH_MESSAGES[message] : message;
+    return interpolate2(template, args);
+  });
+}
+var BOOLEAN_FLAGS = /* @__PURE__ */ new Set([
+  "summary",
+  "headings",
+  "outline",
+  "compact",
+  "fresh",
+  "rebuild",
+  "verbose",
+  "help"
+]);
+var VALUE_FLAGS = /* @__PURE__ */ new Set([
+  "root",
+  "roots",
+  "graph",
+  "cache",
+  "ttl",
+  "file",
+  "start",
+  "end",
+  "depth",
+  "max",
+  "query",
+  "limit",
+  "level",
+  "outline-depth",
+  "count"
+]);
 function parseArgs(argv) {
   const [cmd = "help", ...rest] = argv;
   const positional = [];
   const opts = {};
+  const roots = [];
+  const rootsList = [];
+  let explicitRootFlag = false;
+  let stopFlags = false;
+  const recordValue = (key, value) => {
+    if (key === "root") {
+      roots.push(value);
+      explicitRootFlag = true;
+    } else if (key === "roots") {
+      rootsList.push(value);
+      explicitRootFlag = true;
+    } else {
+      opts[key] = value;
+    }
+  };
   for (let i = 0; i < rest.length; i++) {
-    const a = rest[i];
-    if (!a.startsWith("--")) {
-      positional.push(a);
+    const token = rest[i];
+    if (stopFlags) {
+      positional.push(token);
       continue;
     }
-    const key = a.slice(2);
+    if (token === "--") {
+      stopFlags = true;
+      continue;
+    }
+    if (!token.startsWith("--")) {
+      positional.push(token);
+      continue;
+    }
+    const eqIndex = token.indexOf("=");
+    const key = eqIndex >= 0 ? token.slice(2, eqIndex) : token.slice(2);
+    const hasInlineValue = eqIndex >= 0;
+    const inlineValue = hasInlineValue ? token.slice(eqIndex + 1) : "";
+    if (BOOLEAN_FLAGS.has(key)) {
+      if (hasInlineValue) {
+        if (inlineValue === "true") opts[key] = true;
+        else if (inlineValue === "false") opts[key] = false;
+        else throw new Error(`\u5E03\u5C14\u53C2\u6570 --${key} \u4E0D\u63A5\u53D7\u503C\uFF1A${inlineValue}`);
+      } else {
+        opts[key] = true;
+      }
+      continue;
+    }
+    if (!VALUE_FLAGS.has(key)) {
+      if (key.toLowerCase() === "graphroot") {
+        throw new Error(`\u672A\u77E5\u53C2\u6570 --${key}\uFF1BCLI \u8BF7\u6539\u7528 --graph <\u540D\u79F0\u6216\u8DEF\u5F84>`);
+      }
+      throw new Error(`\u672A\u77E5\u53C2\u6570 --${key}\uFF08\u7528 bri help \u67E5\u770B\u652F\u6301\u7684\u53C2\u6570\uFF09`);
+    }
+    if (hasInlineValue) {
+      if (inlineValue.length === 0 && (key === "root" || key === "roots" || key === "graph")) {
+        throw new Error(`\u53C2\u6570 --${key} \u7F3A\u5C11\u503C`);
+      }
+      recordValue(key, inlineValue);
+      continue;
+    }
     const next = rest[i + 1];
-    if (next !== void 0 && !next.startsWith("--")) {
-      opts[key] = next;
-      i++;
-    } else {
-      opts[key] = true;
+    if (next === void 0 || next.startsWith("--")) {
+      throw new Error(`\u53C2\u6570 --${key} \u7F3A\u5C11\u503C`);
     }
+    recordValue(key, next);
+    i++;
   }
-  return { cmd, positional, opts };
-}
-var str = (v) => typeof v === "string" ? v : void 0;
-function num(v) {
-  const s = str(v);
-  if (s === void 0) return void 0;
-  const n = Number(s);
-  return Number.isFinite(n) ? n : void 0;
-}
-var DEFAULT_TTL_MS = 3e4;
-function cachePathOf(opts) {
-  return path2.resolve(str(opts.cache) ?? path2.join(os.homedir(), ".cache", "bri", "index.json"));
-}
-function loadIndex(root, cachePath, opts) {
-  const prev = readIndex(cachePath);
-  const ttlSeconds = num(opts.ttl);
-  const result = refreshIndex(root, prev, {
-    ttlMs: ttlSeconds !== void 0 ? ttlSeconds * 1e3 : DEFAULT_TTL_MS,
-    force: !!opts.fresh || !!opts.rebuild
-  });
-  if (!prev || result.changed > 0 || result.rebuilt) {
-    writeIndex(cachePath, result.index);
-  }
-  const note = result.rebuilt ? `\u7D22\u5F15\u5DF2\u91CD\u5EFA\uFF1A${result.checked} \u4E2A\u6587\u4EF6\uFF0C${result.elapsedMs}ms` : result.changed > 0 ? `\u7D22\u5F15\u5DF2\u66F4\u65B0\uFF1A${result.changed} \u4E2A\u6587\u4EF6\u53D8\u66F4\uFF0C${result.elapsedMs}ms` : result.checked === 0 ? "\u7D22\u5F15\u547D\u4E2D\u7F13\u5B58" : `\u7D22\u5F15\u5DF2\u6821\u9A8C\uFF1A${result.checked} \u4E2A\u6587\u4EF6\u65E0\u53D8\u66F4\uFF0C${result.elapsedMs}ms`;
-  return { index: result.index, note };
-}
-function loadPartial(root, index, startRels, maxDepth) {
-  const graph = new GraphIndex({ tabSize: 4 });
-  const loaded = /* @__PURE__ */ new Set();
-  let frontier = [...new Set(startRels)].filter((r) => r.length > 0);
-  for (let depth = 0; depth <= maxDepth && frontier.length > 0; depth++) {
-    const next = [];
-    for (const rel of frontier) {
-      if (loaded.has(rel)) continue;
-      loaded.add(rel);
-      let content;
-      try {
-        content = fs2.readFileSync(path2.join(root, rel), "utf8");
-      } catch {
-        continue;
-      }
-      graph.updateFile(rel, content);
-      if (depth === maxDepth) continue;
-      const parsed = graph.getParsedFile(rel);
-      if (!parsed) continue;
-      for (const hit of parsed.references) {
-        for (const target of index.ids[hit.uuid] ?? []) {
-          if (!loaded.has(target)) next.push(target);
-        }
-      }
-    }
-    frontier = next;
-  }
-  return graph;
-}
-async function loadFull(root) {
-  const entries = walkMarkdown(root);
-  const graph = new GraphIndex({ tabSize: 4 });
-  const contents = /* @__PURE__ */ new Map();
-  for (const e of entries) {
-    try {
-      contents.set(e.rel, fs2.readFileSync(e.abs, "utf8"));
-    } catch {
-    }
-  }
-  await graph.rebuild(
-    entries.map((e) => e.rel),
-    (rel) => Promise.resolve(contents.get(rel) ?? "")
-  );
-  return graph;
-}
-function resolveRel(index, input) {
-  let p = input.replace(/\\/g, "/").replace(/^\.\//, "");
-  if (path2.isAbsolute(p)) {
-    const rel = path2.relative(index.root, p).replace(/\\/g, "/");
-    if (!rel.startsWith("..")) return rel;
-  }
-  if (index.files[p]) return p;
-  for (const dir of NOTE_DIR_NAMES) {
-    const candidate = `${dir}/${p}`;
-    if (index.files[candidate]) return candidate;
-  }
-  const hit = Object.keys(index.files).find((f) => f === p || f.endsWith(`/${p}`));
-  return hit ?? p;
+  return { cmd, positional, opts, roots, rootsList, explicitRootFlag };
 }
 function printHelp() {
-  console.log(`bri \u2014 \u5757\u5F15\u7528\u89E3\u8BFB\u5DE5\u5177\uFF08Tine / Logseq\uFF09
+  console.log(`bri \u2014 \u5757\u5F15\u7528\u89E3\u8BFB\u5DE5\u5177\uFF08Tine / Logseq\uFF0C\u652F\u6301\u591A\u56FE\u8C31\uFF09
 
 \u7528\u6CD5:
-  bri <\u547D\u4EE4> [\u53C2\u6570] --root <\u7B14\u8BB0\u5E93\u6839\u76EE\u5F55> [--cache <\u7D22\u5F15\u6587\u4EF6>] [--fresh]
+  bri <\u547D\u4EE4> [\u53C2\u6570] --root <\u7B14\u8BB0\u5E93\u6839\u76EE\u5F55> [--root <\u53E6\u4E00\u5E93>] [--graph <\u540D\u79F0\u6216\u8DEF\u5F84>] [--fresh]
 
 \u547D\u4EE4:
-  index                       \u91CD\u5EFA\u7D22\u5F15
+  index                       \u91CD\u5EFA\u7D22\u5F15\uFF08\u591A\u56FE\u8C31\u8F93\u51FA\u6C47\u603B\u4E0E\u660E\u7EC6\uFF09
   stats                       \u7D22\u5F15\u4E0E\u7B14\u8BB0\u5E93\u7EDF\u8BA1
-  blockRef <uuid...>          \u6309 UUID \u8BFB\u5757\u53CA\u5168\u90E8\u5B50\u5757\uFF08--compact --depth N\uFF09
+  blockRef <uuid...>          \u6309 UUID \u8BFB\u5757\u53CA\u5168\u90E8\u5B50\u5757\uFF08--compact --depth N --max N\uFF09
   blockRef --file X --start N --end M
                               \u6309\u884C\u8BFB\u4E00\u8282\uFF08\u8303\u56F4\u5185\u5F15\u7528\u5C31\u5730\u5C55\u5F00\uFF0C--end \u7701\u7565\u5219\u8BFB\u5230\u672B\u5C3E\uFF09
   blockNote <\u6587\u4EF6>            \u6574\u7BC7\u5C55\u5F00\u5757\u5F15\u7528\uFF08--max N\uFF09
   blockNote <\u6587\u4EF6> --summary  \u5F15\u7528\u89C4\u6A21\u6458\u8981\uFF08\u4E0D\u5C55\u5F00\uFF0C\u901A\u5E38\u8FDC\u4F4E\u4E8E\u8F93\u51FA\u4E0A\u9650\uFF09
-  blockBacklinks <uuid>       \u67E5\u8C01\u5F15\u7528\u4E86\u8FD9\u4E2A\u5757
-  blockFind --query X         \u641C\u5757\uFF08--file P --limit N\uFF09
+  blockBacklinks <uuid>       \u67E5\u8C01\u5F15\u7528\u4E86\u8FD9\u4E2A\u5757\uFF08\u591A\u56FE\u8C31\u5217\u51FA\u6709\u5B9A\u4E49\u6216\u6709\u5F15\u7528\u7684\u56FE\u8C31\uFF09
+  blockFind --query X         \u641C\u5757\uFF08--file P --limit N\uFF1B\u591A\u5E93\u5EFA\u8BAE\u52A0 --graph \u9650\u5B9A\uFF09
   blockFind --file X --outline
                               \u7B14\u8BB0\u76EE\u5F55\uFF08\u884C\u8303\u56F4 + \u5F15\u7528\u6570\uFF0C--outline-depth N\uFF09
   blockFind --file X --headings --level N
                               \u6807\u9898\u6E05\u5355\uFF08\u53EA\u8981\u7B2C N \u7EA7\uFF09
-  blockCheck <\u6587\u4EF6>           \u5BA1\u8BA1 id:: \u4E0E\u5F15\u7528
-  blockNewId [--count N]      \u751F\u6210\u65B0\u7684\u5757 ID \u4E0E\u5F15\u7528\u6587\u672C
+  blockCheck <\u6587\u4EF6>           \u5BA1\u8BA1 id:: \u4E0E\u5F15\u7528\uFF08\u591A\u56FE\u8C31\u9644\u5E26\u8DE8\u5E93\u63D0\u793A\uFF09
+  blockNewId [--count N]      \u751F\u6210\u65B0\u7684\u5757 ID \u4E0E\u5F15\u7528\u6587\u672C\uFF08\u8DE8\u5168\u90E8\u56FE\u8C31\u4E0E\u540C\u6279\u67E5\u91CD\uFF09
 
 \u5C42\u7EA7\u53C2\u6570\uFF08\u8BED\u4E49\u76F8\u53CD\uFF0C\u4E0D\u8981\u6DF7\u7528\uFF09:
   --level N           \u914D --headings\uFF1A**\u53EA\u8981**\u7B2C N \u7EA7\uFF08\u7CBE\u786E\u5339\u914D\uFF09
   --outline-depth N   \u914D --outline\uFF1A**\u5217\u5230**\u7B2C N \u7EA7\uFF08\u4E0A\u9650\u5339\u914D\uFF09
 
-\u901A\u7528\u53C2\u6570:
-  --root <\u76EE\u5F55>   \u7B14\u8BB0\u5E93\u6839\u76EE\u5F55\uFF08\u9ED8\u8BA4\u5F53\u524D\u76EE\u5F55\uFF0C\u6216\u73AF\u5883\u53D8\u91CF BRI_ROOT\uFF09
-  --cache <\u6587\u4EF6>  \u7D22\u5F15\u6587\u4EF6\u4F4D\u7F6E\uFF08\u9ED8\u8BA4 ~/.cache/bri/index.json\uFF09
+\u591A\u56FE\u8C31\u4E0E\u901A\u7528\u53C2\u6570:
+  --root <\u76EE\u5F55>   \u7B14\u8BB0\u5E93\u6839\u76EE\u5F55\uFF0C\u53EF\u91CD\u590D\u4F20\u5165\uFF08\u5982 --root /a --root /b\uFF09\uFF1B
+                  \u542B\u9017\u53F7\u6216\u5206\u53F7\u7684\u76EE\u5F55\u540D\u8BF7\u52A1\u5FC5\u7528\u91CD\u590D --root\uFF0C\u4E0D\u8981\u7528 --roots
+  --roots <\u5217\u8868>  \u9017\u53F7 / \u5206\u53F7 / \u6362\u884C\u5206\u9694\u7684\u591A\u4E2A\u6839\u76EE\u5F55\uFF08\u6216\u73AF\u5883\u53D8\u91CF BRI_ROOTS\uFF09
+  --graph <\u9009\u62E9>  \u9650\u5B9A\u6216\u6D88\u6B67\u5355\u4E2A\u56FE\u8C31\uFF08\u63A5\u53D7\u6839\u8DEF\u5F84\u3001\u552F\u4E00\u5C55\u793A\u540D\u6216\u552F\u4E00\u76EE\u5F55\u540D\uFF09
+  --cache <\u6587\u4EF6>  \u5355\u56FE\u8C31\u76F4\u63A5\u8BFB\u5199\u8BE5\u6587\u4EF6\uFF1B\u591A\u56FE\u8C31\u6D3E\u751F <name>-<hash>.json\uFF1B
+                  \u9ED8\u8BA4\u6309\u56FE\u8C31\u72EC\u7ACB\u5B58\u653E\u5728 ~/.cache/bri/graphs/<hash>.json
   --ttl <\u79D2>      \u7D22\u5F15\u7F13\u5B58\u6709\u6548\u671F\uFF0C\u9ED8\u8BA4 30 \u79D2
   --fresh         \u5F3A\u5236\u6821\u9A8C\u7D22\u5F15\uFF08\u8DF3\u8FC7 TTL\uFF09
+  --verbose       \u5728 stderr \u8F93\u51FA\u7D22\u5F15\u547D\u4E2D / \u6821\u9A8C\u4FE1\u606F
 `);
 }
 async function main() {
-  const { cmd, positional, opts } = parseArgs(process.argv.slice(2));
-  if (cmd === "help" || cmd === "--help" || cmd === "-h") {
+  installCliTranslator();
+  const args = parseArgs(process.argv.slice(2));
+  const { cmd, opts } = args;
+  if (cmd === "help" || cmd === "--help" || cmd === "-h" || opts.help) {
     printHelp();
     return;
   }
-  const root = path2.resolve(str(opts.root) ?? process.env.BRI_ROOT ?? process.cwd());
-  const cachePath = cachePathOf(opts);
+  const { roots, skippedRoots, warnings } = resolveCliGraphRoots(args);
+  for (const s of skippedRoots) {
+    console.error(`\u8B66\u544A\uFF1A\u5DF2\u8DF3\u8FC7\u5931\u6548\u6839\u76EE\u5F55\u300C${s.root}\u300D\uFF08${s.reason}\uFF09`);
+  }
+  for (const w of warnings) {
+    console.error(w);
+  }
+  const loadOpts = cmd === "index" ? { ...opts, rebuild: true, fresh: true } : opts;
+  const contexts = loadGraphContexts(roots, loadOpts, str(opts.cache));
   switch (cmd) {
-    case "index": {
-      const { index, note } = loadIndex(root, cachePath, { ...opts, rebuild: true, fresh: true });
-      console.log(
-        JSON.stringify(
-          {
-            note,
-            root,
-            cache: cachePath,
-            files: Object.keys(index.files).length,
-            ids: Object.keys(index.ids).length,
-            refs: Object.keys(index.refs).length,
-            indexKB: indexSizeKB(index),
-            builtAt: new Date(index.builtAt).toISOString()
-          },
-          null,
-          2
-        )
-      );
+    case "index":
+      cmdIndex(contexts, skippedRoots);
       return;
-    }
-    case "stats": {
-      const { index, note } = loadIndex(root, cachePath, opts);
-      console.log(
-        JSON.stringify(
-          {
-            note,
-            root,
-            files: Object.keys(index.files).length,
-            blocksWithId: Object.keys(index.ids).length,
-            referencedTargets: Object.keys(index.refs).length,
-            referenceCount: Object.values(index.refs).reduce((n, list) => n + list.length, 0),
-            duplicateIds: Object.values(index.ids).filter((list) => list.length > 1).length,
-            danglingRefs: Object.keys(index.refs).filter((u) => !(u in index.ids)).length,
-            indexKB: indexSizeKB(index),
-            builtAt: new Date(index.builtAt).toISOString()
-          },
-          null,
-          2
-        )
-      );
+    case "stats":
+      cmdStats(contexts, skippedRoots);
       return;
-    }
-    case "blockRef": {
-      let { index, note } = loadIndex(root, cachePath, opts);
-      const maxDepth = num(opts.depth) ?? 3;
-      if (str(opts.file) && opts.start !== void 0) {
-        const lineRel = resolveRel(index, str(opts.file));
-        if (!index.files[lineRel]) throw new Error(`\u672A\u627E\u5230\u6587\u4EF6: ${lineRel}`);
-        const lineContent = fs2.readFileSync(path2.join(root, lineRel), "utf8");
-        const lineParsed = parseMarkdown(lineRel, lineContent, { tabSize: 4 });
-        const startLine = Math.max(0, (num(opts.start) ?? 1) - 1);
-        if (startLine >= lineParsed.lines.length) {
-          throw new Error(
-            `\u8D77\u59CB\u884C ${startLine + 1} \u8D85\u51FA\u8BE5\u7B14\u8BB0\uFF08\u5171 ${lineParsed.lines.length} \u884C\uFF09`
-          );
-        }
-        const endValue = num(opts.end);
-        const endLine = endValue !== void 0 ? Math.max(0, endValue - 1) : Math.max(0, lineParsed.lines.length - 1);
-        const slice = sliceLines(lineParsed, startLine, endLine);
-        if (slice.lines.length === 0) {
-          throw new Error(`\u8BF7\u6C42\u7684\u884C\u8303\u56F4\u8D85\u51FA\u8BE5\u7B14\u8BB0\uFF08\u5171 ${lineParsed.lines.length} \u884C\uFF09`);
-        }
-        const lineStart = [lineRel];
-        for (const hit of slice.references) {
-          for (const target of index.ids[hit.uuid] ?? []) lineStart.push(target);
-        }
-        const lineGraph = loadPartial(root, index, lineStart, maxDepth);
-        const lineBudget = num(opts.max) ?? 2e4;
-        const lineResult = buildExpandedNoteWithBudget(
-          { lines: slice.lines, references: slice.references },
-          {
-            includeHeader: false,
-            maxChars: lineBudget,
-            resolve: (uuid) => resolveBlock(lineGraph, uuid, {
-              includeChildren: true,
-              maxDepth,
-              maxChars: Math.min(lineBudget, 8e3)
-            }).text
-          }
-        );
-        const header = [
-          `${lineRel} \u7B2C ${slice.startLine + 1}\u2013${slice.endLine + 1} \u884C\uFF08\u5171 ${slice.lines.length} \u884C\uFF09`,
-          slice.expanded ? "\uFF08\u5DF2\u5BF9\u9F50\u5230\u5B8C\u6574\u5757\u8FB9\u754C\uFF09" : "",
-          `\u672C\u8303\u56F4\u5185 ${slice.absoluteReferences.length} \u5904\u5F15\u7528\uFF0C\u5C55\u5F00 ${lineResult.expandedCount} \u5904\u3002`
-        ].filter(Boolean).join("\n");
-        if (opts.verbose) console.error(`[${note}]`);
-        console.log(
-          `${header}
-
-\u2500\u2500 \u7B2C ${slice.startLine + 1}\u2013${slice.endLine + 1} \u884C\u539F\u6587 \u2500\u2500
-${lineResult.text}`
-        );
-        if (lineResult.skipped.length > 0) {
-          console.error(
-            `
-[\u9884\u7B97\u4E0D\u8DB3\uFF0C${lineResult.skipped.length} \u5904\u5F15\u7528\u672A\u5C55\u5F00\u3002\u7F29\u5C0F\u884C\u8303\u56F4\uFF0C\u6216\u7528 blockRef \u6309 UUID \u5355\u72EC\u8BFB\u3002]`
-          );
-        }
-        return;
-      }
-      const uuids = positional.map((s) => s.replace(/^\(\(|\)\)$/g, "").trim().toLowerCase());
-      if (uuids.length === 0) {
-        if (str(opts.file)) {
-          throw new Error(
-            '\u6309\u884C\u8BFB\u9700\u8981 --start\uFF1A\u4F8B\u5982 blockRef --file "pages/\u793A\u4F8B\u7B14\u8BB0.md" --start 100 --end 120'
-          );
-        }
-        throw new Error("\u9700\u8981\u81F3\u5C11\u4E00\u4E2A UUID\uFF0C\u6216\u7528 --file + --start \u6309\u884C\u8BFB");
-      }
-      let rels = [];
-      const missing = [];
-      for (const u of uuids) {
-        const list = index.ids[u];
-        if (list && list.length > 0) rels.push(...list);
-        else missing.push(u);
-      }
-      if (missing.length > 0 && !opts.fresh) {
-        ({ index, note } = loadIndex(root, cachePath, { ...opts, fresh: true }));
-        rels = [];
-        missing.length = 0;
-        for (const u of uuids) {
-          const list = index.ids[u];
-          if (list && list.length > 0) rels.push(...list);
-          else missing.push(u);
-        }
-      }
-      const graph = loadPartial(root, index, rels, maxDepth);
-      const results = resolveBlocks(graph, uuids, {
-        includeChildren: !opts.compact,
-        compact: !!opts.compact,
-        maxDepth,
-        maxChars: num(opts.max) ?? 6e4
-      });
-      if (opts.verbose) console.error(`[${note}]`);
-      const sections = [];
-      for (const r of results) {
-        sections.push(r.text);
-      }
-      if (missing.length > 0) {
-        sections.push(
-          `\u4EE5\u4E0B UUID \u5728\u7B14\u8BB0\u5E93\u4E2D\u4E0D\u5B58\u5728\uFF08\u53EF\u80FD\u662F\u8FC7\u671F\u5F15\u7528\uFF09\uFF1A
-${missing.map((u) => `- ${u}`).join("\n")}`
-        );
-      }
-      console.log(sections.join("\n\n"));
+    case "blockRef":
+      cmdBlockRef(args, contexts);
       return;
-    }
-    case "blockNote": {
-      const { index, note } = loadIndex(root, cachePath, opts);
-      const rel = resolveRel(index, positional[0] ?? "");
-      if (!index.files[rel]) throw new Error(`\u672A\u627E\u5230\u6587\u4EF6: ${rel}`);
-      const content = fs2.readFileSync(path2.join(root, rel), "utf8");
-      const parsed = parseMarkdown(rel, content, { tabSize: 4 });
-      const start = [rel];
-      for (const hit of parsed.references) {
-        for (const target of index.ids[hit.uuid] ?? []) start.push(target);
-      }
-      const maxDepth = num(opts.depth) ?? 3;
-      const graph = loadPartial(root, index, start, maxDepth);
-      if (opts.summary) {
-        const parts = [
-          `# ${rel}`,
-          `${parsed.lines.length} \u884C\u539F\u6587\uFF0C\u5171 ${parsed.references.length} \u5904\u5757\u5F15\u7528\u3002`
-        ];
-        if (parsed.references.length === 0) {
-          parts.push("\u8FD9\u7BC7\u7B14\u8BB0\u6CA1\u6709\u5757\u5F15\u7528\u3002");
-          console.log(parts.join("\n\n"));
-          return;
-        }
-        parts.push(
-          "\u6BCF\u5904\u5F15\u7528\u53EA\u7ED9\u76EE\u6807\u5757\u9996\u884C\u4E0E\u89C4\u6A21\u3002\u8981\u8BFB\u5168\u6587\u7528 blockRef \u4F20 UUID\uFF0C\u6216\u6309\u884C\u8BFB\u7528 --start/--end\u3002"
-        );
-        const items = [];
-        for (const hit of parsed.references) {
-          const targets = index.ids[hit.uuid] ?? [];
-          if (targets.length === 0) {
-            items.push(`- \u7B2C ${hit.line + 1} \u884C \`${hit.uuid}\` \u2192 \u26A0 \u76EE\u6807\u5757\u4E0D\u5B58\u5728`);
-            continue;
-          }
-          const targetRel = targets[0];
-          const targetParsed = graph.getParsedFile(targetRel);
-          if (!targetParsed) {
-            items.push(`- \u7B2C ${hit.line + 1} \u884C \`${hit.uuid}\` \u2192 \uFF08\u5757\u6570\u636E\u7F3A\u5931\uFF09`);
-            continue;
-          }
-          const blockIndex = (targetParsed.blocksById.get(hit.uuid) ?? [])[0];
-          if (blockIndex === void 0) {
-            items.push(`- \u7B2C ${hit.line + 1} \u884C \`${hit.uuid}\` \u2192 \u26A0 \u76EE\u6807\u5757\u4E0D\u5B58\u5728`);
-            continue;
-          }
-          const block = targetParsed.blocks[blockIndex];
-          const title = block ? getBlockTitle(block.ownLines[0] ?? "") : "";
-          const size = block ? measureSubtree(targetParsed, blockIndex) : { lines: 0, chars: 0 };
-          const childCount = block ? block.children.length : 0;
-          const dup = targets.length > 1 ? `\uFF08\u53E6\u6709 ${targets.length - 1} \u5904\u91CD\u590D\u5B9A\u4E49\uFF09` : "";
-          items.push(
-            `- \u7B2C ${hit.line + 1} \u884C \`${hit.uuid}\` \u2192 ${title} (${childCount} \u5B50\u5757, ${size.chars} \u5B57\u7B26)${dup}`
-          );
-        }
-        parts.push(items.join("\n"));
-        const body = parts.join("\n\n");
-        const cap = 20600;
-        if (body.length > cap) {
-          const kept = body.slice(0, cap);
-          const lastBreak = kept.lastIndexOf("\n");
-          const clipped = lastBreak > 0 ? kept.slice(0, lastBreak) : kept;
-          const shown = clipped.split("\n").filter((l) => l.startsWith("- \u7B2C ")).length;
-          console.log(
-            clipped + `
-
-\u26A0 \u5171 ${parsed.references.length} \u5904\u5F15\u7528\uFF0C\u53EA\u663E\u793A\u4E86 ${shown} \u5904\uFF08\u8F93\u51FA\u4E0A\u9650\uFF09\u3002\u8981\u770B\u5B8C\u6574\u6E05\u5355\uFF0C\u6309\u884C\u5206\u6BB5\u8BFB\u8FD9\u7BC7\u7B14\u8BB0\uFF0C\u6216\u7528 blockRef \u9010\u4E2A\u8BFB\u3002`
-          );
-          return;
-        }
-        if (opts.verbose) console.error(`[${note}]`);
-        console.log(body);
-        return;
-      }
-      const budget = num(opts.max) ?? 6e4;
-      const result = buildExpandedNoteWithBudget(
-        { lines: parsed.lines, references: parsed.references },
-        {
-          includeHeader: true,
-          fileName: rel,
-          maxChars: budget,
-          resolve: (uuid) => resolveBlock(graph, uuid, {
-            includeChildren: true,
-            maxDepth,
-            maxChars: Math.min(budget, 8e3)
-          }).text
-        }
-      );
-      if (opts.verbose) console.error(`[${note}]`);
-      console.log(result.text);
-      if (result.skipped.length > 0) {
-        console.error(
-          `
-[\u9884\u7B97\u4E0D\u8DB3\uFF0C${result.skipped.length} \u5904\u5F15\u7528\u672A\u5C55\u5F00\uFF0C\u884C\u53F7\uFF1A${result.skipped.map((s) => s.line + 1).join(", ")}]`
-        );
-      }
+    case "blockNote":
+      cmdBlockNote(args, contexts);
       return;
-    }
-    case "blockBacklinks": {
-      const { index, note } = loadIndex(root, cachePath, opts);
-      const uuid = (positional[0] ?? "").replace(/^\(\(|\)\)$/g, "").trim().toLowerCase();
-      const refs = index.refs[uuid] ?? [];
-      if (opts.verbose) console.error(`[${note}]`);
-      if (refs.length === 0) {
-        console.log(`\u6CA1\u6709\u627E\u5230\u5F15\u7528 ${uuid} \u7684\u5730\u65B9\u3002`);
-        return;
-      }
-      const byFile = /* @__PURE__ */ new Map();
-      for (const [rel, line] of refs) {
-        const list = byFile.get(rel) ?? [];
-        list.push(line);
-        byFile.set(rel, list);
-      }
-      const out = [`${uuid} \u88AB ${refs.length} \u5904\u5F15\u7528\uFF1A`, ""];
-      for (const [rel, lines] of byFile) {
-        out.push(`## ${rel}\uFF08${lines.length} \u5904\uFF09`);
-        let fileLines = [];
-        try {
-          fileLines = fs2.readFileSync(path2.join(root, rel), "utf8").split("\n");
-        } catch {
-        }
-        for (const line of lines.sort((a, b) => a - b)) {
-          const text = (fileLines[line] ?? "").trim().slice(0, 160);
-          out.push(`- \u7B2C ${line + 1} \u884C${text ? `\uFF1A${text}` : ""}`);
-        }
-        out.push("");
-      }
-      console.log(out.join("\n"));
+    case "blockBacklinks":
+      cmdBlockBacklinks(args, contexts);
       return;
-    }
-    case "blockFind": {
-      const { index, note } = loadIndex(root, cachePath, opts);
-      if (opts.verbose) console.error(`[${note}]`);
-      const query = str(opts.query) ?? positional[0] ?? "";
-      const limit = num(opts.limit) ?? 20;
-      const headingsOnly = !!opts.headings;
-      const headingLevel = num(opts.level);
-      const fileOpt = str(opts.file);
-      if (opts.outline) {
-        if (!fileOpt) {
-          throw new Error('\u76EE\u5F55\u6A21\u5F0F\u9700\u8981 --file\uFF1A\u4F8B\u5982 --file "pages/\u793A\u4F8B\u7B14\u8BB0.md" --outline');
-        }
-        const outlineRel = resolveRel(index, fileOpt);
-        if (!index.files[outlineRel]) throw new Error(`\u672A\u627E\u5230\u6587\u4EF6: ${outlineRel}`);
-        const outlineContent = fs2.readFileSync(path2.join(root, outlineRel), "utf8");
-        const outlineParsed = parseMarkdown(outlineRel, outlineContent, { tabSize: 4 });
-        const outlineDepth = num(opts["outline-depth"]);
-        const outlineOptions = {
-          limit: num(opts.limit) ?? 200,
-          maxLevel: outlineDepth !== void 0 && outlineDepth >= 1 ? Math.min(Math.trunc(outlineDepth), 6) : void 0
-        };
-        const entries = buildNoteOutline(outlineParsed, outlineOptions);
-        const collapsed = outlineWasCollapsed(outlineParsed, outlineOptions);
-        if (entries.length === 0) {
-          console.log("\u8BE5\u7B14\u8BB0\u6CA1\u6709\u6807\u9898\uFF0C\u4E5F\u6CA1\u6709\u53EF\u5217\u7684\u5757\u3002");
-          return;
-        }
-        const head = [
-          `${outlineRel}\uFF1A${entries.length} \u6761\uFF0C${outlineParsed.lines.length} \u884C\uFF0C\u5171 ${outlineParsed.references.length} \u5904\u5757\u5F15\u7528\u3002`,
-          "\u683C\u5F0F\uFF1A`\u8D77\u59CB\u884C\u2013\u7ED3\u675F\u884C  # \u5C42\u7EA7 \u6807\u9898  \u5F15\u7528\u6570`\u3002\u628A\u884C\u8303\u56F4\u4EA4\u7ED9 blockRef --file --start/--end \u5373\u53EF\u7CBE\u8BFB\u90A3\u4E00\u8282\u3002"
-        ];
-        if (collapsed) {
-          head.push(
-            "\u8BE5\u7B14\u8BB0\u6807\u9898\u8F83\u591A\uFF0C\u53EA\u5217\u5230\u524D\u51E0\u7EA7\u3002\u8981\u770B\u66F4\u6DF1\u7684\u5C42\u7EA7\uFF0C\u52A0 --outline-depth 3\uFF08\u6216 4\uFF09\u3002"
-          );
-        }
-        if (opts.verbose) console.error(`[${note}]`);
-        console.log(head.join("\n") + "\n\n" + renderOutline(entries));
-        return;
-      }
-      let hits;
-      if (fileOpt) {
-        const rel = resolveRel(index, fileOpt);
-        const graph = loadPartial(root, index, [rel], 0);
-        hits = searchBlocks(graph, {
-          query,
-          filePath: rel,
-          headingsOnly,
-          headingLevel,
-          limit
-        });
-      } else {
-        if (query.trim().length === 0) {
-          throw new Error("\u5168\u5E93\u641C\u7D22\u9700\u8981 --query\uFF1B\u53EA\u5217\u67D0\u7BC7\u7B14\u8BB0\u7684\u5927\u7EB2\u8BF7\u52A0 --file");
-        }
-        const graph = await loadFull(root);
-        hits = searchBlocks(graph, { query, headingsOnly, headingLevel, limit });
-      }
-      if (hits.length === 0) {
-        console.log("\u6CA1\u6709\u5339\u914D\u7684\u5757\u3002");
-        return;
-      }
-      hits.forEach((h, i) => {
-        const id = h.uuid ? `id: ${h.uuid}` : h.invalidId ? `\u975E\u6CD5 id: ${h.invalidId}` : "no id";
-        const where = h.pathText ? `  \u2039 ${h.pathText}` : "";
-        console.log(`${i + 1}. ${h.path}:${h.startLine + 1}  ${h.title}  [${id}]${where}`);
-      });
+    case "blockFind":
+      await cmdBlockFind(args, contexts);
       return;
-    }
-    case "blockCheck": {
-      const { index, note } = loadIndex(root, cachePath, opts);
-      const rel = resolveRel(index, positional[0] ?? "");
-      if (!index.files[rel]) throw new Error(`\u672A\u627E\u5230\u6587\u4EF6: ${rel}`);
-      const graph = await loadFull(root);
-      const parsed = graph.getParsedFile(rel);
-      if (!parsed) throw new Error(`\u672A\u627E\u5230\u6587\u4EF6: ${rel}`);
-      const audit = auditReferences(parsed, graph, {});
-      if (opts.verbose) console.error(`[${note}]`);
-      console.log(JSON.stringify({ file: rel, ...audit }, null, 2));
+    case "blockCheck":
+      await cmdBlockCheck(args, contexts);
       return;
-    }
-    case "blockNewId": {
-      const { index } = loadIndex(root, cachePath, opts);
-      const count = Math.max(1, Math.min(num(opts.count) ?? 1, 20));
-      const out = [];
-      for (let i = 0; i < count; i++) {
-        const uuid = generateBlockUuid({ isTaken: (u) => !!index.ids[u] });
-        out.push(
-          [
-            `uuid: ${uuid}`,
-            `id \u884C: ${formatIdPropertyLine(uuid, "  ")}`,
-            `\u884C\u5185\u5F15\u7528: ${formatBlockRef(uuid)}`,
-            `\u5D4C\u5165\u5F15\u7528: ${formatBlockRef(uuid, "embed")}`
-          ].join("\n")
-        );
-      }
-      console.log(out.join("\n\n"));
+    case "blockNewId":
+      cmdBlockNewId(args, contexts);
       return;
-    }
     default:
       throw new Error(`\u672A\u77E5\u547D\u4EE4\uFF1A${cmd}\uFF08\u7528 bri help \u67E5\u770B\uFF09`);
   }
 }
-main().catch((err) => {
-  console.error(`\u9519\u8BEF\uFF1A${err instanceof Error ? err.message : String(err)}`);
-  process.exit(1);
+if (typeof require !== "undefined" && require.main === module) {
+  main().catch((err) => {
+    console.error(`\u9519\u8BEF\uFF1A${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  });
+}
+// Annotate the CommonJS export names for ESM import in node:
+0 && (module.exports = {
+  installCliTranslator,
+  parseArgs
 });

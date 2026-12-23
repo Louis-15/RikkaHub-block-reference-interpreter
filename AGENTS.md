@@ -20,8 +20,9 @@ Tine 语法细节见 [Skills/RikkaHub-block-reference-interpreter/references/gra
 |---|---|
 | `bri-src` 基线 | **0.5.7**（`package.json` 可查） |
 | 构建命令 | `esbuild cli.ts --bundle --outfile=bri.js --format=cjs --platform=node --target=node18 --external:vscode` |
-| 产物 | **3011 行 / 99552 字节**（含 journals 支持与行号修复），md5 `eb8941e5dbf70ff6ecbc4a3e9ca19d67` |
-| 可复现性 | 加入 journals 支持前连续构建三次 md5 一致；当前版本有本地手改，与 esbuild 产物不再等价 |
+| 产物 | **4125 行 / 143048 字节**（含多图谱支持、journals 支持与行号修复），md5 `176b5afbe6c170d6fc225fb9bfcb5a3a` |
+| 类型检查 | `npm run typecheck`（查 `src/`）+ `npx tsc -p tsconfig.cli.json --noEmit`（查 CLI 全链路与 `index-store.ts`） |
+| 单元测试 | **38 个文件 / 587 passed**（含 `multiGraph.test.ts`、`graphFileRouter.test.ts`、`cliMulti.test.ts`） |
 
 **0.5.7 同步时做的事**（2026-12-08）：
 
@@ -793,11 +794,35 @@ git push          # 需要先配 PAT 或 SSH key
 0.5.7 同步时，缺陷报告的 6 条上游缺陷全部由上游修复（详见 [缺陷核查报告](0.5.6-缺陷核查报告.md)），
 CLI 侧的 `--ttl` 单位与 `--level` 语义也一并处理了。剩下这些：
 
-1. **平台特有的索引刷新缺口**（缺陷报告第 7 条，上游永远修不了）。
-   CLI 没有「文档保存」事件源，`--outline` / `--start` 分支不会主动刷新索引，
-   新建的笔记在进索引前会报「未找到文件」。
-   **建议折中**：只在 `!index.files[rel]` 时回落一次 `loadIndex(..., { fresh: true })`，
-   不要无条件刷新（每次多 250–300 ms，等于把耗时翻倍）。**当前未实现。**
+**CLI 源码拆分结构**（多图谱改造后，避免单文件超 600 行红线）：
+
+| 文件 | 职责 |
+|---|---|
+| `bri-src/cli.ts` | `parseArgs`（显式布尔/值参数表、`--key=value`、重复 `--root`、未知 `--flag` 拦截）、轻量中文路由译文（7 条 key）、`printHelp`、`main()` 分发 |
+| `bri-src/cli-multi.ts` | 多图谱上下文 `GraphContext`、参数夹紧/校验、根目录合并与 `realpath` 去重、独立缓存路径派生、`loadPartial`/`loadFull` |
+| `bri-src/cli-router.ts` | `--graph` 选择器（区分歧义 vs 未加载）、`resolveCliFile`（绝对路径 `realpath`、拦截未加载第三目录、实际大小写目录缩写、单次刷新兜底）、跨库提示 |
+| `bri-src/cli-read-commands.ts` | `cmdBlockRef`、`cmdBlockNote` |
+| `bri-src/cli-query-commands.ts` | `cmdIndex`、`cmdStats`、`cmdBlockBacklinks`、`cmdBlockFind`、`cmdBlockCheck`、`cmdBlockNewId` |
+| `bri-src/index-store.ts` | 索引读写（`INDEX_VERSION = 2`）、`canonicalRootKey` 归属比对、`readIndex` 完整性校验、`Object.hasOwn` 原型键安全、`excludeRoots` 嵌套防护 |
+| `bri-src/tsconfig.cli.json` | 补齐 `cli*.ts`、`index-store.ts` 与 `src/test/cliMulti.test.ts` 的严格类型检查 |
+
+**独立缓存布局**：
+- 默认（未传 `--cache`，含单图谱）：`~/.cache/bri/graphs/<hash>.json`（`<hash>` 为 `realpath` + 归一化 key 的 sha256 前 12 位）
+- 单图谱 + 显式 `--cache <file>`：直接读写 `<file>`（向后兼容）
+- 多图谱 + 显式 `--cache <file>`：派生 `<dir>/<name>-<hash><ext || '.json'>`
+
+**手机端真机 POSIX 验收命令**（同步到 `/skills/` 后执行）：
+
+```bash
+# 检查 LF 换行符（均应输出 0）
+grep -c $'\r' /skills/RikkaHub-block-reference-interpreter/scripts/bri.js || true
+grep -c $'\r' bootstrap.sh || true
+# 双库 / 多库验证
+node /skills/RikkaHub-block-reference-interpreter/scripts/bri.js stats --root "<库A>" --root "<库B>"
+```
+
+1. **平台特有的索引刷新缺口**（已在多图谱改造中实现折中方案）：
+   `resolveCliFile` 在 `!ownHas(ctx.index.files, rel)` 时仅强制刷新 1 次；`blockRef <uuid...>` 在任意一个请求的 UUID 未命中时刷新 1 次；非索引目录文件不会循环刷新。
 2. **测试覆盖不均衡**。`src/core/` 与 CLI 层有 548 个用例（Node 20 下跑，见第三节 3.1），
    但 `src/vscode/` 的渲染逻辑没有覆盖，只测了核心逻辑。
    按行读的引用换算、outline 折叠边界这些高风险点，单元测试 + 第九节清单双保险。

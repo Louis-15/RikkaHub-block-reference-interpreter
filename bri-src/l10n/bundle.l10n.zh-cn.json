@@ -349,5 +349,11 @@
   "Block reference copied: {0}": "已复制块引用：{0}",
   "Block copied, but this block starts with a code fence: id:: was placed after the closing fence. Logseq may not recognize it.": "已复制，但这个块首行是代码围栏：id:: 放在闭合围栏之后，Logseq 可能不识别。",
   "Block copied. Note: id:: was added and the file was saved.": "已复制。注意：已补上 id:: 并保存文件。",
-  "[Copy] Added id:: at {0}:{1} and copied the reference": "[复制] 已在 {0}:{1} 补上 id:: 并复制引用"
+  "[Copy] Added id:: at {0}:{1} and copied the reference": "[复制] 已在 {0}:{1} 补上 id:: 并复制引用",
+
+  "Graph root \"{0}\" is not loaded. Currently indexed graph roots:\n  - {1}": "图谱根目录「{0}」未加载。当前已索引的图谱根目录：\n  - {1}",
+  "Path \"{0}\" is outside the specified graph root \"{1}\".": "路径「{0}」不在指定的图谱根目录「{1}」内。",
+  "Cannot read file: {0}\nCheck that the path is correct. Currently indexed graph roots:\n  - {1}": "无法读取文件：{0}\n请检查路径是否正确。当前已索引的图谱根目录：\n  - {1}",
+  "Relative path \"{0}\" matches files in multiple graphs. Pass an absolute path or specify graphRoot to disambiguate:\n{1}": "相对路径「{0}」同时命中了多个图谱里的文件，请传入绝对路径或指定 --graph 消歧：\n{1}",
+  "Cannot find \"{0}\" in any indexed graph. Check the path or pass an absolute path. Currently indexed graph roots:\n  - {1}": "在任何已索引图谱中都找不到「{0}」。请检查路径或传入绝对路径。当前已索引的图谱根目录：\n  - {1}"
 }

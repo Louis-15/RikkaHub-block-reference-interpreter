@@ -1,0 +1,30 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "node16",
+		"moduleResolution": "node16",
+		"lib": ["ES2022"],
+		"strict": true,
+		"noImplicitOverride": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noFallthroughCasesInSwitch": true,
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"forceConsistentCasingInFileNames": true,
+		"resolveJsonModule": true,
+		"noEmit": true,
+		"types": ["node"]
+	},
+	"include": [
+		"cli.ts",
+		"cli-multi.ts",
+		"cli-router.ts",
+		"cli-read-commands.ts",
+		"cli-query-commands.ts",
+		"index-store.ts",
+		"src/core/**/*.ts",
+		"src/test/cliMulti.test.ts"
+	],
+	"exclude": ["node_modules", "dist"]
+}

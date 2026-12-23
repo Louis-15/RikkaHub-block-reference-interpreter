@@ -8,12 +8,18 @@
 
 ```
 .
+├── .gitattributes                           统一锁定 LF 换行符（防手机端报错）
 ├── AGENTS.md                                开发文档（改代码前必读）
-├── bootstrap.sh                             工作区环境初始化脚本（新工作区跑一次）
-├── bri-src/                                 TypeScript 源码（上游 v0.5.7 + 本地 CLI 层）
-│   ├── cli.ts                               CLI 入口（上游没有，本地私有）
-│   ├── index-store.ts                       索引读写（上游没有，本地私有）
-│   └── src/core/                            上游核心逻辑
+├── bootstrap.sh                             工作区环境初始化脚本（新工作区跑一次，支持多库与含空格路径）
+├── bri-src/                                 TypeScript 源码（上游 v0.5.7 + 本地多图谱 CLI 层）
+│   ├── cli.ts                               CLI 入口、严格参数解析与轻量中文路由文案
+│   ├── cli-multi.ts                         多图谱上下文、根目录去重与独立缓存路径
+│   ├── cli-router.ts                        --graph 选择器、文件路由适配与跨库提示
+│   ├── cli-read-commands.ts                 blockRef / blockNote 命令
+│   ├── cli-query-commands.ts                index / stats / blockBacklinks / blockFind / blockCheck / blockNewId 命令
+│   ├── index-store.ts                       索引读写与完整性/原型安全校验
+│   ├── tsconfig.cli.json                    CLI 全链路类型检查配置
+│   └── src/core/                            上游核心逻辑 + 移植的 multiGraph / graphFileRouter
 └── Skills/
     └── RikkaHub-block-reference-interpreter/ 纯 skill 目录，只放运行时需要的东西
         ├── SKILL.md                        技能说明与命令参考
@@ -33,14 +39,15 @@
 ```bash
 cd bri-src
 npm install --no-save --no-audit --no-fund
-npm test           # 548 个单元测试
-npm run typecheck
+npm test           # 587 个单元测试（38 个测试文件）
+npm run typecheck  # 校验 src/
+npx tsc -p tsconfig.cli.json --noEmit  # 校验 CLI 全链路与 index-store.ts
 ./node_modules/.bin/esbuild cli.ts --bundle \
   --outfile=../Skills/RikkaHub-block-reference-interpreter/scripts/bri.js \
   --format=cjs --platform=node --target=node18 --external:vscode
 ```
 
-产物 3011 行 / 99552 字节，连续构建三次 md5 一致。**不要手改 `bri.js`**，改了下次构建就丢。
+产物 4125 行 / 143048 字节（md5 `176b5afbe6c170d6fc225fb9bfcb5a3a`）。**不要手改 `bri.js`**，改了下次构建就丢。
 
 ⚠️ `npm test` 需要 **Node 20+**（`vitest` 依赖 `node:util` 的 `styleText`，Node 18 没有）。
 如果系统 Node 是 18，装一份便携版：
@@ -100,17 +107,23 @@ node /skills/RikkaHub-block-reference-interpreter/scripts/bri.js stats --root "<
 | 同一个工作区重启 App | ❌ 不需要 |
 | 更新 skill 文件 | ❌ 不需要（只重做第一步） |
 
-## 用法
+## 用法（单图谱 & 多图谱）
 
 ```bash
 B="node /skills/RikkaHub-block-reference-interpreter/scripts/bri.js"
 
+# 单图谱
 $B stats --root "<笔记库根目录>"
 $B blockFind --file "pages/某笔记.md" --outline --root "<笔记库根目录>"
 $B blockRef --file "pages/某笔记.md" --start 30 --end 41 --root "<笔记库根目录>"
+
+# 多图谱（支持重复 --root、--roots 或环境变量 BRI_ROOTS）
+$B stats --root "<库A>" --root "<库B>"
+$B blockFind --query "关键词" --roots "<库A>,<库B>"
+$B blockFind --file "大纲.md" --outline --graph "<库A名>" --root "<库A>" --root "<库B>"
 ```
 
-笔记库路径不写死在 skill 里，由系统提示词指定或环境变量 `BRI_ROOT` 提供。详见 `SKILL.md` 的「怎么确定 `--root`」一节。
+笔记库路径不写死在 skill 里，由系统提示词指定或环境变量 `BRI_ROOT` / `BRI_ROOTS` 提供。默认缓存按图谱独立存放在 `~/.cache/bri/graphs/<hash>.json`。详见 `SKILL.md`。
 
 ## 与上游的关系
 

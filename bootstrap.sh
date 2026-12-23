@@ -28,9 +28,6 @@ if [ "$(id -u)" != "0" ]; then
 fi
 
 # ── 2. 装依赖 ──────────────────────────────────────────
-# nodejs   skill 的 bri.js 必需（SKILL.md 的 compatibility 字段要求 Node 18+）
-# curl     调试、下载用；bri 不依赖它
-# git      需要提交/克隆时用；bri 不依赖它
 NEED=()
 command -v node >/dev/null 2>&1 || NEED+=(nodejs)
 command -v curl >/dev/null 2>&1 || NEED+=(curl)
@@ -72,28 +69,57 @@ else
   echo "   如果确实没有，去 RikkaHub 的「扩展 → 技能」里确认已安装。"
 fi
 
-# ── 5. 找笔记库并验证 ──────────────────────────────────
+# ── 5. 探测笔记库（支持多图谱与含空格路径） ────────────
+# 判断某目录下是否存在大小写不敏感的 pages/ 或 journals/ 子目录
+has_note_dir() {
+  local dir="$1"
+  [ -d "$dir" ] || return 1
+  find "$dir" -maxdepth 1 -mindepth 1 -type d \
+    \( -iname pages -o -iname journals \) 2>/dev/null | grep -q .
+}
+
 echo
 echo "=== 笔记库探测 ==="
 VAULTS=()
-while read -r mp; do
-  [ -d "$mp/pages" ] && VAULTS+=("$mp")
+while IFS= read -r raw_mp; do
+  # mountinfo 中空格会转义为 \040，必须解码回真实空格
+  mp="${raw_mp//\\040/ }"
+  mp="${mp//\\011/$'\t'}"
+  if has_note_dir "$mp"; then
+    VAULTS+=("$mp")
+  fi
 done < <(awk '{print $5}' /proc/self/mountinfo 2>/dev/null \
-         | grep -E '^/storage/emulated/0/.+' | grep -v '^/storage/emulated/0$')
+         | grep -E '^/storage/emulated/0/.+' | grep -v '^/storage/emulated/0$' | sort -u)
 
 if [ ${#VAULTS[@]} -eq 0 ]; then
-  echo "⚠️  没找到挂载进来的笔记库（需要含 pages/ 子目录）"
+  echo "⚠️  没找到挂载进来的笔记库（需要含 pages/ 或 journals/ 子目录）"
   echo "   去工作区设置 →「文件」里把笔记库目录加进来。"
 elif [ ${#VAULTS[@]} -eq 1 ]; then
   V="${VAULTS[0]}"
   echo "找到笔记库：$V"
   if [ -f "$SKILL" ] && command -v node >/dev/null 2>&1; then
     echo
-    node "$SKILL" stats --root "$V" 2>&1 | head -8
+    node "$SKILL" stats --root "$V" 2>&1 | head -12
   fi
 else
-  echo "找到多个候选，请手动确认用哪个："
-  for v in "${VAULTS[@]}"; do echo "  - $v"; done
+  echo "找到 ${#VAULTS[@]} 个候选笔记库："
+  JOINED=""
+  for v in "${VAULTS[@]}"; do
+    echo "  - $v"
+    if [ -f "$SKILL" ] && command -v node >/dev/null 2>&1; then
+      node "$SKILL" stats --root "$v" 2>&1 | grep -E '"(files|blocksWithId|duplicateIds|danglingRefs)"' | tr '\n' ' ' | sed 's/^/    /'
+      echo
+    fi
+    if [ -z "$JOINED" ]; then
+      JOINED="$v"
+    else
+      JOINED="$JOINED,$v"
+    fi
+  done
+  echo
+  echo "如需同时启用多个笔记库，可设置环境变量 BRI_ROOTS（或重复传 --root）："
+  echo "  export BRI_ROOTS=\"$JOINED\""
+  echo "  # 若目录名含逗号或分号，请改用重复 --root \"<库1>\" --root \"<库2>\""
 fi
 
 echo

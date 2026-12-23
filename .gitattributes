@@ -1,0 +1,9 @@
+# 统一使用 LF 换行符，防止 Windows core.autocrlf=true 导致手机端 Linux 报错
+* text=auto eol=lf
+*.sh text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.ts text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.png binary
