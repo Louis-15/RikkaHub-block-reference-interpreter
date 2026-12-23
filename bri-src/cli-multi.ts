@@ -304,7 +304,7 @@ export function refreshGraphContext(
 		force: !!opts.fresh || !!opts.rebuild,
 		excludeRoots: ctx.excludeRoots,
 	});
-	if (!prev || result.changed > 0 || result.rebuilt) {
+	if (!prev || result.checked > 0 || result.changed > 0 || result.rebuilt) {
 		writeIndex(ctx.cachePath, result.index);
 	}
 	ctx.index = result.index;
@@ -342,7 +342,7 @@ export function loadGraphContexts(
 			force,
 			excludeRoots,
 		});
-		if (!prev || result.changed > 0 || result.rebuilt) {
+		if (!prev || result.checked > 0 || result.changed > 0 || result.rebuilt) {
 			writeIndex(cachePath, result.index);
 		}
 		return {

@@ -214,7 +214,11 @@ export function cmdBlockRef(args: CliArgs, contexts: GraphContext[]): void {
 			continue;
 		}
 		for (const ctx of matchingCtxs) {
-			if (remainingBudget <= 0) {
+			const prefix = `**[${ctx.displayName}]**\n\n`;
+			// 先扣除图谱标题前缀长度，避免多库输出总长度超过 --max 或残留空标题。
+			const blockBudget = remainingBudget - prefix.length;
+			if (blockBudget <= 0) {
+				remainingBudget = 0;
 				break;
 			}
 			const rels = ownGet(ctx.index.ids, uuid) ?? [];
@@ -223,17 +227,19 @@ export function cmdBlockRef(args: CliArgs, contexts: GraphContext[]): void {
 				includeChildren: !opts.compact,
 				compact: !!opts.compact,
 				maxDepth,
-				maxChars: remainingBudget,
+				maxChars: blockBudget,
 			});
 			// 预算耗尽导致空输出时绝不打印空的 **[图谱名]** 标题。
 			if (!res.text) {
 				remainingBudget = 0;
 				break;
 			}
-			const entryText = `**[${ctx.displayName}]**\n\n${res.text}`;
+			const entryText = `${prefix}${res.text}`;
 			sections.push(entryText);
-			remainingBudget = Math.max(0, remainingBudget - res.text.length);
-			if (res.truncated && remainingBudget === 0) {
+			// 按实际拼接文本（含前缀）扣减总预算，保持与剩余额度一致。
+			remainingBudget = Math.max(0, remainingBudget - entryText.length);
+			if (res.truncated) {
+				remainingBudget = 0;
 				break;
 			}
 		}

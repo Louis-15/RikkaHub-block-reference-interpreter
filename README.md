@@ -2,7 +2,7 @@
 
 手机端块引用解读工具。把 Tine / Logseq 笔记里的 `((uuid))` 块引用展开成真实内容，供 RikkaHub 里的 AI 读笔记。
 
-这是 [block-reference-interpreter](https://github.com/Louis-15/block-reference-interpreter)（VS Code 插件）的手机端版本，基线 **v0.5.7**。
+这是 [block-reference-interpreter](https://github.com/Louis-15/block-reference-interpreter)（VS Code 插件）的手机端版本，基线 **v0.5.8**。
 
 ## 目录结构
 
@@ -11,7 +11,7 @@
 ├── .gitattributes                           统一锁定 LF 换行符（防手机端报错）
 ├── AGENTS.md                                开发文档（改代码前必读）
 ├── bootstrap.sh                             工作区环境初始化脚本（新工作区跑一次，支持多库与含空格路径）
-├── bri-src/                                 TypeScript 源码（上游 v0.5.7 + 本地多图谱 CLI 层）
+├── bri-src/                                 TypeScript 源码（上游 v0.5.8 + 本地多图谱 CLI 层）
 │   ├── cli.ts                               CLI 入口、严格参数解析与轻量中文路由文案
 │   ├── cli-multi.ts                         多图谱上下文、根目录去重与独立缓存路径
 │   ├── cli-router.ts                        --graph 选择器、文件路由适配与跨库提示
@@ -39,7 +39,7 @@
 ```bash
 cd bri-src
 npm install --no-save --no-audit --no-fund
-npm test           # 587 个单元测试（38 个测试文件）
+npm test           # 588 个单元测试（38 个测试文件）
 npm run typecheck  # 校验 src/
 npx tsc -p tsconfig.cli.json --noEmit  # 校验 CLI 全链路与 index-store.ts
 ./node_modules/.bin/esbuild cli.ts --bundle \
@@ -47,7 +47,7 @@ npx tsc -p tsconfig.cli.json --noEmit  # 校验 CLI 全链路与 index-store.ts
   --format=cjs --platform=node --target=node18 --external:vscode
 ```
 
-产物 4125 行 / 143048 字节（md5 `176b5afbe6c170d6fc225fb9bfcb5a3a`）。**不要手改 `bri.js`**，改了下次构建就丢。
+产物 4130 行 / 143331 字节（md5 `7f609a769d5891fbde299d328c8d5a40`）。**不要手改 `bri.js`**，改了下次构建就丢。
 
 ⚠️ `npm test` 需要 **Node 20+**（`vitest` 依赖 `node:util` 的 `styleText`，Node 18 没有）。
 如果系统 Node 是 18，装一份便携版：
@@ -127,7 +127,7 @@ $B blockFind --file "大纲.md" --outline --graph "<库A名>" --root "<库A>" --
 
 ## 与上游的关系
 
-`bri.js` 由本仓库 `bri-src/` 用 esbuild 构建。`bri-src/` 是上游 v0.5.7 的完整源码，
+`bri.js` 由本仓库 `bri-src/` 用 esbuild 构建。`bri-src/` 是上游 v0.5.8 的完整源码，
 加上两个本地私有文件 `cli.ts` 与 `index-store.ts`（上游只有 VS Code 插件入口，没有 CLI 层）。
 
 本地相对上游的改动记录在 `AGENTS.md` 的 §0.0.1。

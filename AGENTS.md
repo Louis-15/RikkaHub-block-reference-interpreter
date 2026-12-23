@@ -18,11 +18,11 @@ Tine 语法细节见 [Skills/RikkaHub-block-reference-interpreter/references/gra
 
 | 事实 | 数值 |
 |---|---|
-| `bri-src` 基线 | **0.5.7**（`package.json` 可查） |
+| `bri-src` 基线 | **0.5.8**（`package.json` 可查，已同步上游多图谱核心模块） |
 | 构建命令 | `esbuild cli.ts --bundle --outfile=bri.js --format=cjs --platform=node --target=node18 --external:vscode` |
-| 产物 | **4125 行 / 143048 字节**（含多图谱支持、journals 支持与行号修复），md5 `176b5afbe6c170d6fc225fb9bfcb5a3a` |
+| 产物 | **4130 行 / 143331 字节**（含多图谱支持、journals 支持、行号修复与 TTL 落盘修复），md5 `7f609a769d5891fbde299d328c8d5a40` |
 | 类型检查 | `npm run typecheck`（查 `src/`）+ `npx tsc -p tsconfig.cli.json --noEmit`（查 CLI 全链路与 `index-store.ts`） |
-| 单元测试 | **38 个文件 / 587 passed**（含 `multiGraph.test.ts`、`graphFileRouter.test.ts`、`cliMulti.test.ts`） |
+| 单元测试 | **38 个文件 / 588 passed**（含 `multiGraph.test.ts`、`graphFileRouter.test.ts`、`cliMulti.test.ts`） |
 
 **0.5.7 同步时做的事**（2026-12-08）：
 

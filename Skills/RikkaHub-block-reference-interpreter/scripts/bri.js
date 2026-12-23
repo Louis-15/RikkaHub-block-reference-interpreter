@@ -1482,7 +1482,7 @@ function refreshGraphContext(ctx, opts) {
     force: !!opts.fresh || !!opts.rebuild,
     excludeRoots: ctx.excludeRoots
   });
-  if (!prev || result.changed > 0 || result.rebuilt) {
+  if (!prev || result.checked > 0 || result.changed > 0 || result.rebuilt) {
     writeIndex(ctx.cachePath, result.index);
   }
   ctx.index = result.index;
@@ -1508,7 +1508,7 @@ function loadGraphContexts(roots, opts, explicitCache) {
       force,
       excludeRoots
     });
-    if (!prev || result.changed > 0 || result.rebuilt) {
+    if (!prev || result.checked > 0 || result.changed > 0 || result.rebuilt) {
       writeIndex(cachePath, result.index);
     }
     return {
@@ -2449,7 +2449,12 @@ ${hintLines.join("\n")}`
       continue;
     }
     for (const ctx of matchingCtxs) {
-      if (remainingBudget <= 0) {
+      const prefix = `**[${ctx.displayName}]**
+
+`;
+      const blockBudget = remainingBudget - prefix.length;
+      if (blockBudget <= 0) {
+        remainingBudget = 0;
         break;
       }
       const rels = ownGet(ctx.index.ids, uuid) ?? [];
@@ -2458,18 +2463,17 @@ ${hintLines.join("\n")}`
         includeChildren: !opts.compact,
         compact: !!opts.compact,
         maxDepth,
-        maxChars: remainingBudget
+        maxChars: blockBudget
       });
       if (!res.text) {
         remainingBudget = 0;
         break;
       }
-      const entryText = `**[${ctx.displayName}]**
-
-${res.text}`;
+      const entryText = `${prefix}${res.text}`;
       sections.push(entryText);
-      remainingBudget = Math.max(0, remainingBudget - res.text.length);
-      if (res.truncated && remainingBudget === 0) {
+      remainingBudget = Math.max(0, remainingBudget - entryText.length);
+      if (res.truncated) {
+        remainingBudget = 0;
         break;
       }
     }
@@ -3656,7 +3660,8 @@ function cmdStats(contexts, skippedRoots) {
     referencedTargets: Object.keys(ctx.index.refs).length,
     referenceCount: Object.values(ctx.index.refs).reduce((n, list) => n + list.length, 0),
     duplicateIds: Object.values(ctx.index.ids).filter((list) => list.length > 1).length,
-    danglingRefs: Object.keys(ctx.index.refs).filter((u) => !(u in ctx.index.ids)).length,
+    // 使用 ownHas 而非 `in`，避免极端情况下撞上原型链属性名（如 constructor / toString）。
+    danglingRefs: Object.keys(ctx.index.refs).filter((u) => !ownHas(ctx.index.ids, u)).length,
     indexKB: indexSizeKB(ctx.index),
     builtAt: new Date(ctx.index.builtAt).toISOString()
   });

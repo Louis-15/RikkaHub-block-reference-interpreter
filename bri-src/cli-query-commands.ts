@@ -15,7 +15,7 @@ import {
 	outlineWasCollapsed,
 	renderOutline,
 } from './src/core/noteOutline';
-import { indexSizeKB, ownGet } from './index-store';
+import { indexSizeKB, ownGet, ownHas } from './index-store';
 import {
 	loadFull,
 	loadPartial,
@@ -87,7 +87,8 @@ export function cmdStats(contexts: GraphContext[], skippedRoots: readonly Skippe
 		referencedTargets: Object.keys(ctx.index.refs).length,
 		referenceCount: Object.values(ctx.index.refs).reduce((n, list) => n + list.length, 0),
 		duplicateIds: Object.values(ctx.index.ids).filter((list) => list.length > 1).length,
-		danglingRefs: Object.keys(ctx.index.refs).filter((u) => !(u in ctx.index.ids)).length,
+		// 使用 ownHas 而非 `in`，避免极端情况下撞上原型链属性名（如 constructor / toString）。
+		danglingRefs: Object.keys(ctx.index.refs).filter((u) => !ownHas(ctx.index.ids, u)).length,
 		indexKB: indexSizeKB(ctx.index),
 		builtAt: new Date(ctx.index.builtAt).toISOString(),
 	});

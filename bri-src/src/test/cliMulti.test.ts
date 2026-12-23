@@ -417,4 +417,28 @@ describe('CLI 多图谱与边界防护', () => {
 		);
 		expect(negLimitOut.out.split('\n').filter(Boolean)).toHaveLength(1);
 	});
+
+	it('缓存超过 TTL 且文件无变更时，校验后必须写回 builtAt 以恢复下次 TTL 命中', () => {
+		const base = track(makeTempDir('bri-ttl-'));
+		const vault = path.join(base, 'vault');
+		writeNote(vault, 'pages/a.md', '- 标题\n  id:: 11111111-1111-4111-8111-111111111111\n');
+		const cacheFile = path.join(base, 'ttl.json');
+
+		// 1. 首次建索引
+		const first = loadGraphContexts([vault], {}, cacheFile);
+		expect(first[0]?.note).toContain('索引已重建');
+
+		// 2. 人为把磁盘缓存 builtAt 改到 60 秒前（模拟 TTL 过期）
+		const stale = readIndex(cacheFile)!;
+		stale.builtAt = Date.now() - 60_000;
+		writeIndex(cacheFile, stale);
+
+		// 3. 第二次调用：应校验无变更并写回新的 builtAt
+		const second = loadGraphContexts([vault], { ttl: '30' }, cacheFile);
+		expect(second[0]?.note).toContain('索引已校验');
+
+		// 4. 第三次紧接着调用：必须直接命中缓存
+		const third = loadGraphContexts([vault], { ttl: '30' }, cacheFile);
+		expect(third[0]?.note).toBe('索引命中缓存');
+	});
 });
