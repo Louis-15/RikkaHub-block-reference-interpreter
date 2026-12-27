@@ -50,6 +50,7 @@ export interface WalkOptions {
 const SKIP_DIRS = new Set([
 	'logseq',
 	'assets',
+	'outline-assistant',
 	'dist',
 	'node_modules',
 	'.git',

@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 /**
- * bri — block reference interpreter CLI（支持单图谱与多图谱并行管理）
+ * bri — block reference interpreter CLI（支持单图谱、多图谱并行管理与跨笔记检索）
  *
  * 索引只存「位置」，不存「内容」：索引过期最坏多扫一次文件，
  * 不会把旧内容当成新内容返回。
+ * `tagList` / `noteFind` 走轻量直读路径，不读写 `index.json`。
  */
-import { setTranslator } from './src/core/i18n';
 import {
 	loadGraphContexts,
 	resolveCliGraphRoots,
 	str,
 	type CliArgs,
 } from './cli-multi';
+import { installCliTranslator } from './cli-i18n';
+import { cmdNoteFind, cmdTagList, createNoteGraphTargets } from './cli-note-commands';
 import { cmdBlockNote, cmdBlockRef } from './cli-read-commands';
 import {
 	cmdBlockBacklinks,
@@ -22,44 +24,13 @@ import {
 	cmdStats,
 } from './cli-query-commands';
 
-// ─────────────────────────── 轻量中文路由译文 ───────────────────────────
+// 保持既有测试 `import { installCliTranslator, parseArgs } from '../../cli'` 100% 兼容。
+export { installCliTranslator };
 
-/**
- * 仅内联 `graphFileRouter.ts` 使用到的 7 条文案，避免把 20KB 的 VS Code l10n JSON
- * 打包进手机端 `bri.js`。第 6 条把 VS Code 的 `graphRoot` 改译为 CLI 的 `--graph`。
- */
-const CLI_ZH_MESSAGES: Record<string, string> = {
-	'(not detected)': '（未识别）',
-	'Graph root "{0}" is not loaded. Currently indexed graph roots:\n  - {1}':
-		'图谱根目录「{0}」未加载。当前已索引的图谱根目录：\n  - {1}',
-	'Path "{0}" is outside the specified graph root "{1}".':
-		'路径「{0}」不在指定的图谱根目录「{1}」内。',
-	'Cannot read file: {0}\nCheck that the path is correct. Currently indexed graph roots:\n  - {1}':
-		'无法读取文件：{0}\n请检查路径是否正确。当前已索引的图谱根目录：\n  - {1}',
-	'Cannot read file: {0}\nCheck that the path is correct. The graph root is: {1}':
-		'无法读取文件：{0}\n请检查路径是否正确。图谱根目录是：{1}',
-	'Relative path "{0}" matches files in multiple graphs. Pass an absolute path or specify graphRoot to disambiguate:\n{1}':
-		'相对路径「{0}」同时命中了多个图谱里的文件，请传入绝对路径或指定 --graph 消歧：\n{1}',
-	'Cannot find "{0}" in any indexed graph. Check the path or pass an absolute path. Currently indexed graph roots:\n  - {1}':
-		'在任何已索引图谱中都找不到「{0}」。请检查路径或传入绝对路径。当前已索引的图谱根目录：\n  - {1}',
-};
-
-function interpolate(message: string, args: Array<string | number>): string {
-	if (args.length === 0) return message;
-	return message.replace(/\{(\d+)\}/g, (placeholder, index: string) => {
-		const value = args[Number(index)];
-		return value === undefined ? placeholder : String(value);
-	});
-}
-
-export function installCliTranslator(): void {
-	setTranslator((message, ...args) => {
-		const template = Object.hasOwn(CLI_ZH_MESSAGES, message)
-			? CLI_ZH_MESSAGES[message]!
-			: message;
-		// 未命中的 key 必须继续做占位符插值后直通返回，不能丢掉 {0}。
-		return interpolate(template, args);
-	});
+/** 扩展 `CliArgs` 以支持重复 `--tags`，无需修改已达 420 行的 `cli-multi.ts`。 */
+export interface ParsedCliArgs extends CliArgs {
+	/** 重复 `--tags` 收集到的原始标签参数列表（后续由 `splitTagsValues` 拆逗号并保留顿号）。 */
+	tags: string[];
 }
 
 // ─────────────────────────── 参数解析 ───────────────────────────
@@ -73,6 +44,11 @@ const BOOLEAN_FLAGS = new Set([
 	'rebuild',
 	'verbose',
 	'help',
+	'issues',
+	'include-issues',
+	'include-children',
+	'no-content',
+	'include-content',
 ]);
 
 const VALUE_FLAGS = new Set([
@@ -91,21 +67,52 @@ const VALUE_FLAGS = new Set([
 	'level',
 	'outline-depth',
 	'count',
+	'tags',
+	'tag-mode',
+	'related-to',
+	'in-moc',
+	'moc-depth',
+	'max-moc-depth',
 ]);
+
+/** 必须拒绝 `=` 后空值的关键值参数。 */
+const NON_EMPTY_VALUE_FLAGS = new Set([
+	'root',
+	'roots',
+	'graph',
+	'tags',
+	'tag-mode',
+	'related-to',
+	'in-moc',
+]);
+
+/** 拦截高频 camelCase / 单数误用并给出准确 CLI flag 指引。 */
+const UNKNOWN_FLAG_HINTS: Record<string, string> = {
+	graphroot: '--graph <名称或路径>',
+	inmoc: '--in-moc <目录页>',
+	relatedto: '--related-to <笔记或概念>',
+	tagmode: '--tag-mode <all|any>',
+	includechildren: '--include-children',
+	includeissues: '--issues',
+	maxmocdepth: '--moc-depth <N>',
+	includecontent: '--no-content（或 --include-content=false）',
+	tag: '--tags <标签>',
+};
 
 /**
  * 严格解析 CLI 参数：
- * - 显式区分布尔 flag 与值 flag，防止 `--summary pages/x.md` 吞掉位置参数；
+ * - 显式区分布尔 flag 与值 flag，防止 `--summary pages/x.md` / `--include-children 人物` 吞掉位置参数；
  * - 支持 `--key=value` 等号写法与 `--` 分隔符；
- * - `--root` / `--roots` 独立收集为数组（支持重复 `--root`）；
- * - 显式拦截未知 `--flag`（特别是 VS Code 版迁移来的 `--graphRoot`）与缺值参数。
+ * - `--root` / `--roots` / `--tags` 独立收集为数组（重复传入不会互相覆盖）；
+ * - 显式拦截未知 `--flag`（特别是 VS Code 版迁移来的 camelCase 参数名）与缺值参数。
  */
-export function parseArgs(argv: string[]): CliArgs {
+export function parseArgs(argv: string[]): ParsedCliArgs {
 	const [cmd = 'help', ...rest] = argv;
 	const positional: string[] = [];
 	const opts: Record<string, string | boolean> = {};
 	const roots: string[] = [];
 	const rootsList: string[] = [];
+	const tags: string[] = [];
 	let explicitRootFlag = false;
 	let stopFlags = false;
 
@@ -116,6 +123,8 @@ export function parseArgs(argv: string[]): CliArgs {
 		} else if (key === 'roots') {
 			rootsList.push(value);
 			explicitRootFlag = true;
+		} else if (key === 'tags') {
+			tags.push(value);
 		} else {
 			opts[key] = value;
 		}
@@ -153,14 +162,15 @@ export function parseArgs(argv: string[]): CliArgs {
 		}
 
 		if (!VALUE_FLAGS.has(key)) {
-			if (key.toLowerCase() === 'graphroot') {
-				throw new Error(`未知参数 --${key}；CLI 请改用 --graph <名称或路径>`);
+			const hint = UNKNOWN_FLAG_HINTS[key.toLowerCase()];
+			if (hint) {
+				throw new Error(`未知参数 --${key}；CLI 请改用 ${hint}`);
 			}
 			throw new Error(`未知参数 --${key}（用 bri help 查看支持的参数）`);
 		}
 
 		if (hasInlineValue) {
-			if (inlineValue.length === 0 && (key === 'root' || key === 'roots' || key === 'graph')) {
+			if (inlineValue.length === 0 && NON_EMPTY_VALUE_FLAGS.has(key)) {
 				throw new Error(`参数 --${key} 缺少值`);
 			}
 			recordValue(key, inlineValue);
@@ -175,13 +185,13 @@ export function parseArgs(argv: string[]): CliArgs {
 		i++;
 	}
 
-	return { cmd, positional, opts, roots, rootsList, explicitRootFlag };
+	return { cmd, positional, opts, roots, rootsList, explicitRootFlag, tags };
 }
 
 // ─────────────────────────── 帮助与入口 ───────────────────────────
 
 function printHelp(): void {
-	console.log(`bri — 块引用解读工具（Tine / Logseq，支持多图谱）
+	console.log(`bri — 块引用解读与跨笔记检索工具（Tine / Logseq，支持多图谱）
 
 用法:
   bri <命令> [参数] --root <笔记库根目录> [--root <另一库>] [--graph <名称或路径>] [--fresh]
@@ -189,6 +199,17 @@ function printHelp(): void {
 命令:
   index                       重建索引（多图谱输出汇总与明细）
   stats                       索引与笔记库统计
+  tagList [--issues]          列出受控标签大纲与已登记目录页大纲（--issues 体检，--limit N --max N）
+  noteFind [检索参数]         跨笔记检索（目录骨架、标签树、6 信号关联、概念桥梁）
+                              --query "词1 词2"  空格分隔短词，严格 AND + 共现排序
+                              --tags "A,B"       前言区 tags::（可重复；不拆中文顿号「、」）
+                              --tag-mode all|any 标签匹配模式（默认 all）
+                              --include-children 按 tag-tree.md 展开子孙标签
+                              --in-moc <目录页>  看骨架，或叠加 --query/--tags 穿透搜索
+                              --moc-depth N      目录递归深度（1–5，默认 3）
+                              --related-to <目标> 互链/块引用/兄弟/共享标签/概念桥梁
+                              --no-content       关闭正文匹配，仅搜标题/标签/目录结构
+                              --limit N --max N  条数（1–50，默认 20）与字符预算（默认 20000）
   blockRef <uuid...>          按 UUID 读块及全部子块（--compact --depth N --max N）
   blockRef --file X --start N --end M
                               按行读一节（范围内引用就地展开，--end 省略则读到末尾）
@@ -236,6 +257,17 @@ async function main(): Promise<void> {
 	}
 	for (const w of warnings) {
 		console.error(w);
+	}
+
+	// `tagList` / `noteFind` 不依赖 `index.json`：提前分流走轻量直读路径，避免冷缓存双倍解析。
+	if (cmd === 'tagList' || cmd === 'noteFind') {
+		const targets = createNoteGraphTargets(roots);
+		if (cmd === 'tagList') {
+			await cmdTagList(args, targets);
+		} else {
+			await cmdNoteFind(args, targets);
+		}
+		return;
 	}
 
 	const loadOpts = cmd === 'index' ? { ...opts, rebuild: true, fresh: true } : opts;

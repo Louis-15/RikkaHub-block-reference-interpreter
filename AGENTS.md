@@ -18,11 +18,11 @@ Tine 语法细节见 [Skills/RikkaHub-block-reference-interpreter/references/gra
 
 | 事实 | 数值 |
 |---|---|
-| `bri-src` 基线 | **0.5.8**（`package.json` 可查，已同步上游多图谱核心模块） |
+| `bri-src` 基线 | **0.6.1**（已移植 VS Code **`v0.6.2`** 跨笔记检索 12 模块、标签树、白名单目录树与概念桥梁；预留 `0.6.2` 给真机实测修补） |
 | 构建命令 | `esbuild cli.ts --bundle --outfile=bri.js --format=cjs --platform=node --target=node18 --external:vscode` |
-| 产物 | **4130 行 / 143331 字节**（含多图谱支持、journals 支持、行号修复与 TTL 落盘修复），md5 `7f609a769d5891fbde299d328c8d5a40` |
+| 产物 | **6945 行 / 253431 字节**（含多图谱支持、跨笔记检索 `tagList`/`noteFind`、journals 支持、行号修复与 TTL 落盘修复），md5 `f1b245c49e5a8a599de22c20835982a1` |
 | 类型检查 | `npm run typecheck`（查 `src/`）+ `npx tsc -p tsconfig.cli.json --noEmit`（查 CLI 全链路与 `index-store.ts`） |
-| 单元测试 | **38 个文件 / 588 passed**（含 `multiGraph.test.ts`、`graphFileRouter.test.ts`、`cliMulti.test.ts`） |
+| 单元测试 | **47 个文件 / 629 passed**（含 `cliMulti.test.ts`、`cliNoteTools.test.ts` 与上游 8 组跨笔记检索单测） |
 
 **0.5.7 同步时做的事**（2026-12-08）：
 
@@ -634,6 +634,11 @@ B="node /skills/RikkaHub-block-reference-interpreter/scripts/bri.js"
 
 $B help                                   # 帮助文本与实际能力一致
 $B stats --root "$R"                      # 记下 files / blocksWithId 作为基线
+$B tagList --issues --root "$R"           # 标签大纲 + 已登记目录页大纲 + 体检（0 条项显式输出）
+$B noteFind --in-moc "谍战" --query "审讯" --root "$R"
+$B noteFind --tags "人物" --include-children --limit 20 --root "$R"
+$B noteFind --related-to "傲娇.md" --root "$R"
+$B noteFind --query "欲扬先抑 爽感" --root "$R"
 $B blockFind --query "期待感" --root "$R"
 
 # 行数必须与 awk 一致（8.3 的回归判据）
@@ -798,13 +803,16 @@ CLI 侧的 `--ttl` 单位与 `--level` 语义也一并处理了。剩下这些�
 
 | 文件 | 职责 |
 |---|---|
-| `bri-src/cli.ts` | `parseArgs`（显式布尔/值参数表、`--key=value`、重复 `--root`、未知 `--flag` 拦截）、轻量中文路由译文（7 条 key）、`printHelp`、`main()` 分发 |
-| `bri-src/cli-multi.ts` | 多图谱上下文 `GraphContext`、参数夹紧/校验、根目录合并与 `realpath` 去重、独立缓存路径派生、`loadPartial`/`loadFull` |
-| `bri-src/cli-router.ts` | `--graph` 选择器（区分歧义 vs 未加载）、`resolveCliFile`（绝对路径 `realpath`、拦截未加载第三目录、实际大小写目录缩写、单次刷新兜底）、跨库提示 |
+| `bri-src/cli.ts` | `parseArgs`（`ParsedCliArgs` 扩展重复 `--tags`、显式布尔/值参数表、camelCase/`--tag` 误用拦截）、`printHelp`、`main()` 分发（`tagList`/`noteFind` 提前分流轻量路径） |
+| `bri-src/cli-i18n.ts` | 轻量中文译文表（79 条运行必需键，全部面向 AI 提示改译为 CLI `--flag`） |
+| `bri-src/cli-assistant-files.ts` | 读取 `outline-assistant/{tag-tree,moc-tree}.md`（`isFile()` 校验 + UTF-8 BOM 剥离 + 对齐解析选项） |
+| `bri-src/cli-multi.ts` | 多图谱上下文 `GraphContext`、参数夹紧/校验、根目录合并与 `realpath` 去重、独立缓存路径派生、`loadPartial`/`loadFull`（零改动保持 420 行） |
+| `bri-src/cli-router.ts` | 泛型 `--graph` 选择器（区分歧义 vs 未加载）、`resolveCliFile`（绝对路径 `realpath`、拦截未加载第三目录、实际大小写目录缩写、单次刷新兜底）、跨库提示 |
 | `bri-src/cli-read-commands.ts` | `cmdBlockRef`、`cmdBlockNote` |
-| `bri-src/cli-query-commands.ts` | `cmdIndex`、`cmdStats`、`cmdBlockBacklinks`、`cmdBlockFind`、`cmdBlockCheck`、`cmdBlockNewId` |
-| `bri-src/index-store.ts` | 索引读写（`INDEX_VERSION = 2`）、`canonicalRootKey` 归属比对、`readIndex` 完整性校验、`Object.hasOwn` 原型键安全、`excludeRoots` 嵌套防护 |
-| `bri-src/tsconfig.cli.json` | 补齐 `cli*.ts`、`index-store.ts` 与 `src/test/cliMulti.test.ts` 的严格类型检查 |
+| `bri-src/cli-query-commands.ts` | `cmdIndex`、`cmdStats`、`cmdBlockBacklinks`、`cmdBlockFind`（含 `v0.6.2` 深层小节折叠提醒）、`cmdBlockCheck`、`cmdBlockNewId` |
+| `bri-src/cli-note-commands.ts` | `createNoteGraphTargets`、`loadFullForNoteSnapshot`（绝对路径 key）、`cmdTagList`、`cmdNoteFind`（`*.md` 缩写透传、多图谱隔离与 5 项合并重排） |
+| `bri-src/index-store.ts` | 索引读写（`INDEX_VERSION = 2`）、`SKIP_DIRS` 含 `outline-assistant`、`canonicalRootKey` 归属比对、`readIndex` 完整性校验、`Object.hasOwn` 原型键安全、`excludeRoots` 嵌套防护 |
+| `bri-src/tsconfig.cli.json` | 补齐 `cli*.ts`、`index-store.ts`、`src/test/cliMulti.test.ts`、`src/test/cliNoteTools.test.ts` 的严格类型检查 |
 
 **独立缓存布局**：
 - 默认（未传 `--cache`，含单图谱）：`~/.cache/bri/graphs/<hash>.json`（`<hash>` 为 `realpath` + 归一化 key 的 sha256 前 12 位）

@@ -37,10 +37,9 @@ function isRegularFile(target: string): boolean {
 }
 
 /** 按 `--graph` 参数筛选目标图谱，显式区分「名称歧义」与「未加载」。 */
-export function resolveScopedContexts(
-	contexts: readonly GraphContext[],
-	graphSelector?: string,
-): GraphContext[] {
+export function resolveScopedContexts<
+	T extends Pick<GraphContext, 'root' | 'canonicalPath' | 'canonicalKey' | 'displayName'>,
+>(contexts: readonly T[], graphSelector?: string): T[] {
 	if (!graphSelector || cleanRawPath(graphSelector).length === 0) {
 		return [...contexts];
 	}

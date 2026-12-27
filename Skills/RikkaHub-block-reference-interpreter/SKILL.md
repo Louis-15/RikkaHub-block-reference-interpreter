@@ -1,7 +1,7 @@
 ---
 name: RikkaHub-block-reference-interpreter
-version: "0.5.8"
-description: 读写 Tine / Logseq 笔记里的块引用。笔记中出现 ((uuid)) 或 {{embed ((uuid))}} 时用它展开真实内容；读长笔记要先看目录（blockFind --outline）再按行精读（blockRef --file --start/--end）；新建可被引用的块、补 id::、按标题找块、查反向链接、校验引用时也用它。触发词：块引用、((uuid))、embed、id::、反向链接、引用这个块、补 ID、笔记目录、大纲。
+version: "0.6.1"
+description: 读写 Tine / Logseq 笔记里的块引用，并支持跨笔记检索、受控标签树、白名单目录树与概念桥梁。笔记中出现 ((uuid)) 或 {{embed ((uuid))}} 时用它展开真实内容；找哪几篇笔记先用 tagList 或 noteFind 缩圈，读长笔记先看目录（blockFind --outline）再按行精读（blockRef --file --start/--end）；新建可被引用的块、补 id::、按标题找块、查反向链接、校验引用时也用它。触发词：块引用、((uuid))、embed、id::、反向链接、引用这个块、补 ID、笔记目录、大纲、标签树、目录页、跨笔记检索、相关笔记、概念桥梁。
 compatibility: 需要工作区里有 Node.js 18+（`node -v` 能跑通）。没有的话先 `apt-get update && apt-get install -y --no-install-recommends nodejs`。
 ---
 
@@ -23,9 +23,12 @@ Tine / Logseq 的 `((uuid))` 只是块 ID，本身不含任何语义。直接读
 
 不索引的东西：
 
+- `outline-assistant/`（只读配置大纲目录，含 `tag-tree.md` 与 `moc-tree.md`；仅由 `tagList` / `noteFind` 按需读取，不作为普通笔记索引）
 - `assets/`（插图、音频）
 - `logseq/`（Tine 的元数据、回收站、备份）
 - `.github/`、`.verysync/`、各种隐藏目录
+
+注：`pages/` 下笔记通常是**平铺**的，没有按主题分层的子目录；按主题找笔记请走 `tagList` / `noteFind`，不要靠列目录猜分类。
 
 这样做的原因：`assets/` 里有几万张图和几十 MB 的二进制文件，`logseq/` 里是回收站，扫进去既慢又没意义。
 
@@ -113,6 +116,8 @@ bri stats --root "<候选路径>"
 |---|---|
 | 建 / 更新索引 | `bri index --root <root>` |
 | 看索引状态 | `bri stats --root <root>` |
+| **列标签与目录树** | `bri tagList [--issues] [--limit N] [--max N]` |
+| **跨笔记检索** | `bri noteFind [--query "词1 词2"] [--tags "A,B"] [--in-moc 目录] [--related-to 目标]` |
 | 按 UUID 读块 | `bri blockRef <uuid...> [--compact] [--depth 2]` |
 | **按行读一节** | `bri blockRef --file "pages/X.md" --start 91 --end 119` |
 | 整篇展开 | `bri blockNote <文件> [--max 30000]` |
@@ -150,6 +155,7 @@ bri stats --root "<候选路径>"
 
 | 任务 | 调用链 |
 |---|---|
+| **主题找笔记并精读（3 步漏斗）** | `tagList` / `noteFind` → `blockFind --outline` → `blockRef --start/--end` |
 | **读懂一篇长笔记的某一节** | `blockFind --outline` → `blockRef --start/--end` |
 | **扫「这篇引用了什么」** | `blockNote --summary` |
 | 把 1~N 个已有块引用到另一篇笔记 | `blockFind` → 拿 UUID → 写入 → `blockCheck` |
@@ -166,6 +172,39 @@ bri stats --root "<候选路径>"
 - 不要 `blockRef` 逐个读同一篇笔记里的引用——要全貌就用 `blockNote`，要一节就用 `--start/--end`。
 - 不要每次编辑后都跑 `blockCheck`——整篇写完跑一次就够。
 - 不要为了「保险」重复读回文件比对内容。
+
+## 跨笔记检索（`tagList` / `noteFind`）
+
+这两条命令**不依赖 `index.json`**，直接按当前磁盘内容读取 `outline-assistant/{tag-tree,moc-tree}.md` 并建立链接快照（多库指定 `--graph` 时对他库 0 I/O）。
+
+```bash
+# 1. 看受控标签大纲与已登记目录页大纲（加 --issues 顺带体检配置）
+bri tagList --issues --root <root>
+
+# 2. 按目录页看骨架，或在目录树内穿透检索
+bri noteFind --in-moc "谍战" --root <root>
+bri noteFind --in-moc "谍战" --query "审讯" --moc-depth 3 --root <root>
+
+# 3. 严格按前言区 tags:: 检索（支持 --tag-mode all|any 与 --include-children 展开子孙）
+bri noteFind --tags "人物" --include-children --limit 20 --root <root>
+bri noteFind --tags "人物" --tags "喜剧、笑点" --root <root>
+
+# 4. 查与某篇笔记或概念桥梁相关的笔记（互链、跨页块引用、同节兄弟、共享标签、共享概念桥）
+bri noteFind --related-to "傲娇.md" --root <root>
+bri noteFind --related-to "挑逗、撩拨" --root <root>
+
+# 5. 中文多词搜索（空格分隔短词，严格 AND + 同区共现排序）
+bri noteFind --query "欲扬先抑 爽感" --root <root>
+```
+
+要点与防坑：
+
+- **CLI 参数一律用 kebab-case**：`--in-moc`、`--related-to`、`--tags`、`--tag-mode`、`--include-children`、`--moc-depth`、`--no-content`、`--issues`、`--graph`。不要误传 VS Code 版的 `--inMoc` / `--relatedTo` / `--graphRoot`。
+- **多词是严格 AND，不是 OR**：`--query` 里放 2–3 个核心短词即可，**切勿把同义词串在一起**，否则容易 0 命中。
+- **含中文顿号 `、` 的标签不会被拆分**：`--tags "喜剧、笑点"` 视为单个标签；多标签请重复传 `--tags` 或用 `,` / `，` / `;` 分隔。
+- **三类概念桥梁**：未建页、空占位页、以及正文极短但高被引用的页面会被识别为概念桥梁；`--related-to` 会把直接引用它的笔记置顶。
+- **多图谱隔离**：`--related-to` 与 `--in-moc` 跨图谱会被拒绝；同名实体页/目录页冲突时会列出候选并要求 `--graph` 消歧；联合 `--query` / `--tags` 查询会自动合并并带 `[图谱名]` 前缀。
+- **及时收口**：拿到 `noteFind` 的高分命中清单与理由后，只挑最相关的 1–3 篇走 `blockFind --outline` → `blockRef --start/--end`，不要为“核实”逐篇通读正文或切回终端 `grep` 扫全库。
 
 ## 读一篇笔记（顺序很重要）
 
@@ -195,7 +234,7 @@ pages/示例笔记.md：12 条，180 行，共 6 处块引用。
 - **行号是 1-based**，直接照抄目录里的数字，不要自己减 1。
 - **父章节的引用数包含子章节**（上例「1 概述」的 2 处含 1.1、1.2 的引用）。
 - 没有标题的笔记会自动退化为「块首行清单」，同样带行范围与引用数。
-- **标题超过 40 个时会自动只列前几级**，并提示「只列到前几级」。要看更深的层级加 `--outline-depth 3`（或 4）。
+- **标题超过 40 个时会自动只列前几级**，并提示「只列到前几级」。要看更深的层级加 `--outline-depth 3`（或 4）；**若按具体小节名找深层正文，也可顺手调一次 `blockFind --file ... --query "小节名"`**，避免漏掉被折叠的深层同名小节。
   注意 `--outline-depth N` 的含义是「列到第 N 级」，不是「只看第 N 级」。
 - 目录输出通常几百到几千字符。标题特别多的笔记会明显变大，此时会自动只列前几级。
 

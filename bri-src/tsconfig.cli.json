@@ -18,13 +18,17 @@
 	},
 	"include": [
 		"cli.ts",
+		"cli-i18n.ts",
+		"cli-assistant-files.ts",
 		"cli-multi.ts",
 		"cli-router.ts",
 		"cli-read-commands.ts",
 		"cli-query-commands.ts",
+		"cli-note-commands.ts",
 		"index-store.ts",
 		"src/core/**/*.ts",
-		"src/test/cliMulti.test.ts"
+		"src/test/cliMulti.test.ts",
+		"src/test/cliNoteTools.test.ts"
 	],
 	"exclude": ["node_modules", "dist"]
 }

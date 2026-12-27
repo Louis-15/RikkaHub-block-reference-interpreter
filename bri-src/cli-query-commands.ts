@@ -259,7 +259,7 @@ export async function cmdBlockFind(args: CliArgs, contexts: GraphContext[]): Pro
 		];
 		if (collapsed) {
 			head.push(
-				'该笔记标题较多，只列到前几级。要看更深的层级，加 --outline-depth 3（或 4）。',
+				'该笔记标题较多，只列到前几级。要看更深的层级，加 --outline-depth 3（或 4）；若按具体小节名找深层正文，也可顺手调一次 blockFind --file ... --query "小节名"。',
 			);
 		}
 		if (opts.verbose) console.error(`[${ctx.displayName}] ${ctx.note}`);
