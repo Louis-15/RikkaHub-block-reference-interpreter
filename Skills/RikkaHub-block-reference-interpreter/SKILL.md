@@ -1,6 +1,6 @@
 ---
 name: RikkaHub-block-reference-interpreter
-version: "0.6.1"
+version: "0.6.3"
 description: 读写 Tine / Logseq 笔记里的块引用，并支持跨笔记检索、受控标签树、白名单目录树与概念桥梁。笔记中出现 ((uuid)) 或 {{embed ((uuid))}} 时用它展开真实内容；找哪几篇笔记先用 tagList 或 noteFind 缩圈，读长笔记先看目录（blockFind --outline）再按行精读（blockRef --file --start/--end）；新建可被引用的块、补 id::、按标题找块、查反向链接、校验引用时也用它。触发词：块引用、((uuid))、embed、id::、反向链接、引用这个块、补 ID、笔记目录、大纲、标签树、目录页、跨笔记检索、相关笔记、概念桥梁。
 compatibility: 需要工作区里有 Node.js 18+（`node -v` 能跑通）。没有的话先 `apt-get update && apt-get install -y --no-install-recommends nodejs`。
 ---
@@ -166,7 +166,7 @@ bri stats --root "<候选路径>"
 **不要做**：
 
 - 不要用终端 `grep` 扫笔记找结构——`blockFind --outline` 一次就能列出目录。
-- **不要给 `bri` 的输出加 `| tail`、`| head`、`| grep` 之类的管道截断。** 被截掉的部分不会报错，
+- **不要给 `bri` 的输出加 `| tail`、`| head`、`| grep` 之类的管道截断，也不要加 `2>/dev/null`**（会吞掉 `stderr` 的多库与失效根目录警告）。被截掉的部分不会报错，
   你会以为那些章节/引用根本不存在，然后基于残缺的目录下结论。要限制条数用 `--limit N`。
 - 不要一上来就对长笔记跑 `blockNote`——先看目录。整篇展开平均膨胀 2.5 倍，很可能读不全。
 - 不要 `blockRef` 逐个读同一篇笔记里的引用——要全貌就用 `blockNote`，要一节就用 `--start/--end`。
@@ -201,6 +201,8 @@ bri noteFind --query "欲扬先抑 爽感" --root <root>
 
 - **CLI 参数一律用 kebab-case**：`--in-moc`、`--related-to`、`--tags`、`--tag-mode`、`--include-children`、`--moc-depth`、`--no-content`、`--issues`、`--graph`。不要误传 VS Code 版的 `--inMoc` / `--relatedTo` / `--graphRoot`。
 - **多词是严格 AND，不是 OR**：`--query` 里放 2–3 个核心短词即可，**切勿把同义词串在一起**，否则容易 0 命中。
+- **点名概念直接用 `--related-to`**：用户点名某个概念/笔记名（尤其含顿号如 `"挑逗、撩拨"`）问「相关笔记有哪些」时，第 1 步直接调 `noteFind --related-to "原名"`，不要先拆成多个 `--query`，也不要看到短页/空占位页提示后补调 `blockNote`。
+- **单传 `--in-moc` 只返回骨架计数**：`--moc-depth` 仅控制目录递归深度，**不会展开篇目列表**；要列目录内具体笔记请叠加 `--query`/`--tags`、用 `--related-to`，或直接读该目录页正文。
 - **含中文顿号 `、` 的标签不会被拆分**：`--tags "喜剧、笑点"` 视为单个标签；多标签请重复传 `--tags` 或用 `,` / `，` / `;` 分隔。
 - **三类概念桥梁**：未建页、空占位页、以及正文极短但高被引用的页面会被识别为概念桥梁；`--related-to` 会把直接引用它的笔记置顶。
 - **多图谱隔离**：`--related-to` 与 `--in-moc` 跨图谱会被拒绝；同名实体页/目录页冲突时会列出候选并要求 `--graph` 消歧；联合 `--query` / `--tags` 查询会自动合并并带 `[图谱名]` 前缀。
@@ -296,7 +298,7 @@ bri blockNote "pages/示例笔记.md" --summary --root <root>
 bri blockBacklinks 0a1b2c3d-0000-4000-8000-000000000001 --root <root>
 ```
 
-输出按文件分组，每条带行号和该行原文。回答「谁引用了它」时要把文件名和上下文带上，不要只报一个数字。
+输出按文件分组，每条带行号、**`›` 祖先章节路径**（最近 3 级）和该行原文。回答「谁引用了它」时要把文件名和祖先章节路径一并带上，不要只报一个数字（无需再额外调 `blockFind --outline` 查路径）。
 
 ## 列一篇笔记的大纲
 

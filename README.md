@@ -10,7 +10,7 @@
 | 适用软件 | Tine、Logseq 及使用相同块引用语法的 Markdown 大纲笔记库 |
 | 运行环境 | Node.js 18+（跑单元测试需 Node 20+） |
 | 数据安全 | 全部 10 个 CLI 命令均为**只读**（不修改、不新建任何笔记）；索引默认只存位置不存正文，独立缓存在 `~/.cache/bri/graphs/` |
-| 当前版本 | `0.6.1`（已完整移植上游 **`v0.6.2`** 跨笔记检索、标签树、白名单目录树与概念桥梁能力；预留 `0.6.2` 给手机端真机实测修补） |
+| 当前版本 | `0.6.3`（已完整对齐上游 `v0.6.3` 跨笔记检索、骨架提示与真机实测修复） |
 | 许可证 | MIT |
 
 ---
@@ -35,7 +35,7 @@
 
 ### 多图谱并行管理与 Android 兼容
 - 支持重复 `--root`、`--roots`（逗号/分号/换行分隔）或环境变量 `BRI_ROOT` / `BRI_ROOTS` 并行管理多个笔记库（含逗号目录名请用重复 `--root`）。
-- 基于 `realpath` 去重，自动合并 Android 上常见的 `/sdcard/...` 与 `/storage/emulated/0/...` 别名路径，并拦截指向未加载第三目录的绝对路径。
+- 基于 `realpath` 去重，在 Termux 等存在软链接的环境里自动合并 `/sdcard/...` 与 `/storage/emulated/0/...` 别名（RikkaHub proot 容器内可能未挂载 `/sdcard`，绝对路径建议统一使用 `/storage/emulated/0`），并拦截指向未加载第三目录的绝对路径。
 - 跨图谱结果自动带 `[图谱名]` 前缀，同名文件夹自动附带父目录消歧；严格隔离单图谱边界，拒绝跨库渲染与跨库 `relatedTo + inMoc` 查询，避免产生死链。
 - 默认按图谱独立缓存于 `~/.cache/bri/graphs/<hash>.json`；显式传 `--cache <file>` 时，单图谱直接读写 `<file>`，多图谱自动派生 `<name>-<hash>.json`。
 
@@ -168,7 +168,7 @@ node /skills/RikkaHub-block-reference-interpreter/scripts/bri.js stats --root "<
 ```bash
 cd bri-src
 npm install --no-save --no-audit --no-fund
-npm test           # 629 个单元测试（47 个测试文件）
+npm test           # 631 个单元测试（47 个测试文件）
 npm run typecheck  # 校验 src/
 npx tsc -p tsconfig.cli.json --noEmit  # 校验 CLI 全链路与 index-store.ts
 ./node_modules/.bin/esbuild cli.ts --bundle \
@@ -176,7 +176,7 @@ npx tsc -p tsconfig.cli.json --noEmit  # 校验 CLI 全链路与 index-store.ts
   --format=cjs --platform=node --target=node18 --external:vscode
 ```
 
-产物 6945 行 / 253431 字节（md5 `f1b245c49e5a8a599de22c20835982a1`）。**不要手改 `bri.js`**，改了下次构建就丢。
+产物 6974 行 / 255099 字节（md5 `2ba642e6303ec64add04d9a63fd5330a`）。**不要手改 `bri.js`**，改了下次构建就丢。
 
 ⚠️ `npm test` 需要 **Node 20+**（`vitest` 依赖 `node:util` 的 `styleText`，Node 18 没有）。
 如果系统 Node 是 18，装一份便携版：
@@ -245,4 +245,4 @@ $B blockFind --file "大纲.md" --outline --graph "<库A名>" --root "<库A>" --
 
 ## 版本
 
-`SKILL.md` 的 frontmatter 里有 `version` 字段，用于跟踪发版版本（当前为 `0.6.1`，已对齐上游 `v0.6.2` 跨笔记检索能力，预留 `0.6.2` 给真机实测修复）。
+`SKILL.md` 的 frontmatter 里有 `version` 字段，用于跟踪发版版本（当前为 `0.6.3`，已对齐上游 `v0.6.3` 跨笔记检索能力与手机端真机实测修复）。

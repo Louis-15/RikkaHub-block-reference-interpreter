@@ -131,6 +131,8 @@ export const CLI_ZH_MESSAGES: Record<string, string> = {
 		'（另有 {0} 篇仅因祖先目录名继承命中，建议加词缩圈或查看目录骨架。）',
 	'(output exceeded the {0} character limit; try lowering `limit` or adding filters)':
 		'（输出超过 {0} 字符上限，已按完整条目收口；可调小 `--limit` 或增加筛选条件）',
+	'Note: passing only `inMoc` returns skeleton counts (`maxMocDepth` only controls directory recursion, not a full note list). To list notes inside, add `query`/`tags`, use `relatedTo`, or read the MOC page directly.':
+		'提示：单传 `--in-moc` 只返回骨架计数（`--moc-depth` 仅控制目录递归深度，不会展开篇目列表）。要列目录内具体笔记请叠加 `--query`/`--tags`、用 `--related-to`，或直接读该目录页。',
 };
 
 function interpolate(message: string, args: Array<string | number>): string {

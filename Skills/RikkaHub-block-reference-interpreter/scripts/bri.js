@@ -1656,7 +1656,8 @@ var CLI_ZH_MESSAGES = {
   "Did you mean tag(s): {0}?": "\u4F60\u662F\u4E0D\u662F\u60F3\u67E5\u6807\u7B7E\uFF1A{0}\uFF1F",
   "Partial matches (consider splitting Chinese terms with spaces):": "\u4EC5\u547D\u4E2D\u90E8\u5206\u8BCD\u7684\u5019\u9009\uFF08\u5EFA\u8BAE\u7528\u7A7A\u683C\u62C6\u77ED\u8BCD\uFF09\uFF1A",
   "({0} more note(s) matched only via ancestor MOC name; add keywords to narrow down.)": "\uFF08\u53E6\u6709 {0} \u7BC7\u4EC5\u56E0\u7956\u5148\u76EE\u5F55\u540D\u7EE7\u627F\u547D\u4E2D\uFF0C\u5EFA\u8BAE\u52A0\u8BCD\u7F29\u5708\u6216\u67E5\u770B\u76EE\u5F55\u9AA8\u67B6\u3002\uFF09",
-  "(output exceeded the {0} character limit; try lowering `limit` or adding filters)": "\uFF08\u8F93\u51FA\u8D85\u8FC7 {0} \u5B57\u7B26\u4E0A\u9650\uFF0C\u5DF2\u6309\u5B8C\u6574\u6761\u76EE\u6536\u53E3\uFF1B\u53EF\u8C03\u5C0F `--limit` \u6216\u589E\u52A0\u7B5B\u9009\u6761\u4EF6\uFF09"
+  "(output exceeded the {0} character limit; try lowering `limit` or adding filters)": "\uFF08\u8F93\u51FA\u8D85\u8FC7 {0} \u5B57\u7B26\u4E0A\u9650\uFF0C\u5DF2\u6309\u5B8C\u6574\u6761\u76EE\u6536\u53E3\uFF1B\u53EF\u8C03\u5C0F `--limit` \u6216\u589E\u52A0\u7B5B\u9009\u6761\u4EF6\uFF09",
+  "Note: passing only `inMoc` returns skeleton counts (`maxMocDepth` only controls directory recursion, not a full note list). To list notes inside, add `query`/`tags`, use `relatedTo`, or read the MOC page directly.": "\u63D0\u793A\uFF1A\u5355\u4F20 `--in-moc` \u53EA\u8FD4\u56DE\u9AA8\u67B6\u8BA1\u6570\uFF08`--moc-depth` \u4EC5\u63A7\u5236\u76EE\u5F55\u9012\u5F52\u6DF1\u5EA6\uFF0C\u4E0D\u4F1A\u5C55\u5F00\u7BC7\u76EE\u5217\u8868\uFF09\u3002\u8981\u5217\u76EE\u5F55\u5185\u5177\u4F53\u7B14\u8BB0\u8BF7\u53E0\u52A0 `--query`/`--tags`\u3001\u7528 `--related-to`\uFF0C\u6216\u76F4\u63A5\u8BFB\u8BE5\u76EE\u5F55\u9875\u3002"
 };
 function interpolate2(message, args) {
   if (args.length === 0) return message;
@@ -3964,6 +3965,12 @@ function renderNoteFind(result, options = {}) {
     lines.push(t('MOC skeleton for "{0}":', result.mocName ?? ""));
     lines.push("");
     lines.push(...renderSkeletonLines(result.skeleton ?? []));
+    lines.push("");
+    lines.push(
+      t(
+        "Note: passing only `inMoc` returns skeleton counts (`maxMocDepth` only controls directory recursion, not a full note list). To list notes inside, add `query`/`tags`, use `relatedTo`, or read the MOC page directly."
+      )
+    );
     return finalizeWithinBudget(lines, maxChars);
   }
   if (result.mode === "concept-backlinks") {
@@ -6491,13 +6498,35 @@ function formatBacklinkEntries(root, refs, headingPrefix) {
   for (const [rel, lines] of byFile) {
     out.push(`${headingPrefix} ${rel}\uFF08${lines.length} \u5904\uFF09`);
     let fileLines = [];
+    let parsed;
     try {
-      fileLines = fs7.readFileSync(path10.join(root, rel), "utf8").split("\n");
+      const content = fs7.readFileSync(path10.join(root, rel), "utf8");
+      parsed = parseMarkdown(rel, content, { tabSize: 4 });
+      fileLines = parsed.lines;
     } catch {
     }
     for (const line of lines.sort((a, b) => a - b)) {
+      let pathSuffix = "";
+      if (parsed) {
+        let blockIdx = -1;
+        let bestSpan = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < parsed.blocks.length; i++) {
+          const b = parsed.blocks[i];
+          if (line >= b.startLine && line <= b.endLine) {
+            const span = b.endLine - b.startLine;
+            if (span <= bestSpan) {
+              bestSpan = span;
+              blockIdx = i;
+            }
+          }
+        }
+        if (blockIdx >= 0) {
+          const ancestor = buildBlockPath(parsed, blockIdx, { maxDepth: 3 });
+          if (ancestor) pathSuffix = `\uFF08${ancestor}\uFF09`;
+        }
+      }
       const text = (fileLines[line] ?? "").trim().slice(0, 160);
-      out.push(`- \u7B2C ${line + 1} \u884C${text ? `\uFF1A${text}` : ""}`);
+      out.push(`- \u7B2C ${line + 1} \u884C${pathSuffix}${text ? `\uFF1A${text}` : ""}`);
     }
     out.push("");
   }

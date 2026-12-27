@@ -7,13 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseArgs } from '../../cli';
 import { loadAssistantTrees, readAssistantOutlineFile } from '../../cli-assistant-files';
 import { CLI_ZH_MESSAGES, installCliTranslator } from '../../cli-i18n';
-import {
-	cmdNoteFind,
-	cmdTagList,
-	createNoteGraphTargets,
-	splitTagsValues,
-	truncateOutput,
-} from '../../cli-note-commands';
+import { cmdBlockBacklinks } from '../../cli-query-commands';
+import { createNoteGraphTargets, cmdNoteFind, cmdTagList, splitTagsValues, truncateOutput } from '../../cli-note-commands';
+import { loadGraphContexts } from '../../cli-multi';
 import { walkMarkdown } from '../../index-store';
 
 /** 创建临时测试目录并自动登记清理。 */
@@ -421,5 +417,22 @@ describe('cmdTagList 与 cmdNoteFind 端到端行为', () => {
 		);
 		expect(multiGhost).toContain(`## [${targets[0]!.displayName}]`);
 		expect(multiGhost).toContain(`## [${targets[1]!.displayName}]`);
+	});
+
+	it('blockBacklinks：嵌套子块引用直接输出最内层 › 祖先章节路径', async () => {
+		const vault = makeTempDir('bri-backlink-path-');
+		const uuid = '11111111-2222-4333-8444-555555555555';
+		writeFile(vault, 'pages/def.md', `- 目标块\n  id:: ${uuid}\n`);
+		writeFile(
+			vault,
+			'pages/ref.md',
+			`- # 71 举例\n\t- ## 71.1 从小流落江湖\n\t\t- ((${uuid}))\n`,
+		);
+		const cachePath = path.join(vault, '.tmp-cache.json');
+		const contexts = loadGraphContexts([vault], {}, cachePath);
+		const out = await captureStdout(async () => {
+			cmdBlockBacklinks(parseArgs(['blockBacklinks', uuid]), contexts);
+		});
+		expect(out).toContain('71 举例 › 71.1 从小流落江湖');
 	});
 });

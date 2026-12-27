@@ -10,6 +10,7 @@ import { searchBlocks, type BlockSearchCandidate } from './src/core/blockSearch'
 import { auditReferences } from './src/core/refAudit';
 import { formatBlockRef, formatIdPropertyLine, generateBlockUuid } from './src/core/blockIdentity';
 import { parseMarkdown } from './src/core/blockParser';
+import { buildBlockPath } from './src/core/blockPath';
 import {
 	buildNoteOutline,
 	outlineWasCollapsed,
@@ -128,7 +129,7 @@ export function cmdStats(contexts: GraphContext[], skippedRoots: readonly Skippe
 	console.log(JSON.stringify(payload, null, 2));
 }
 
-/** 渲染单个图谱内的反链明细（按文件分组）。 */
+/** 渲染单个图谱内的反链明细（按文件分组，并附带 `›` 祖先章节路径）。 */
 function formatBacklinkEntries(
 	root: string,
 	refs: Array<[string, number]>,
@@ -145,14 +146,40 @@ function formatBacklinkEntries(
 	for (const [rel, lines] of byFile) {
 		out.push(`${headingPrefix} ${rel}（${lines.length} 处）`);
 		let fileLines: string[] = [];
+		let parsed: ReturnType<typeof parseMarkdown> | undefined;
 		try {
-			fileLines = fs.readFileSync(path.join(root, rel), 'utf8').split('\n');
+			const content = fs.readFileSync(path.join(root, rel), 'utf8');
+			parsed = parseMarkdown(rel, content, { tabSize: 4 });
+			fileLines = parsed.lines;
 		} catch {
 			/* 文件读不到就只报行号 */
 		}
 		for (const line of lines.sort((a, b) => a - b)) {
+			// 与 VS Code / Antigravity `backlinkReport` 对齐：直接输出最近 3 级 `›` 祖先路径，
+			// 避免 AI 为补全章节上下文而额外多跑 N 次 `blockFind --outline`。
+			let pathSuffix = '';
+			if (parsed) {
+				// 必须取包含该行的「最内层」块（跨度最小；同跨度取更靠后的子块），
+				// 否则 `findIndex` 会命中 `parent === -1` 的最外层父章节导致面包屑为空。
+				let blockIdx = -1;
+				let bestSpan = Number.POSITIVE_INFINITY;
+				for (let i = 0; i < parsed.blocks.length; i++) {
+					const b = parsed.blocks[i]!;
+					if (line >= b.startLine && line <= b.endLine) {
+						const span = b.endLine - b.startLine;
+						if (span <= bestSpan) {
+							bestSpan = span;
+							blockIdx = i;
+						}
+					}
+				}
+				if (blockIdx >= 0) {
+					const ancestor = buildBlockPath(parsed, blockIdx, { maxDepth: 3 });
+					if (ancestor) pathSuffix = `（${ancestor}）`;
+				}
+			}
 			const text = (fileLines[line] ?? '').trim().slice(0, 160);
-			out.push(`- 第 ${line + 1} 行${text ? `：${text}` : ''}`);
+			out.push(`- 第 ${line + 1} 行${pathSuffix}${text ? `：${text}` : ''}`);
 		}
 		out.push('');
 	}

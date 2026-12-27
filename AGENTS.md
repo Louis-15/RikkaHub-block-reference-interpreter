@@ -18,11 +18,11 @@ Tine 语法细节见 [Skills/RikkaHub-block-reference-interpreter/references/gra
 
 | 事实 | 数值 |
 |---|---|
-| `bri-src` 基线 | **0.6.1**（已移植 VS Code **`v0.6.2`** 跨笔记检索 12 模块、标签树、白名单目录树与概念桥梁；预留 `0.6.2` 给真机实测修补） |
+| `bri-src` 基线 | **0.6.3**（已对齐 VS Code **`v0.6.3`** 跨笔记检索 12 模块、骨架提示与手机端真机实测修复：`blockBacklinks` 补全 `›` 祖先路径、proot `/sdcard` 说明、`2>/dev/null` 提醒） |
 | 构建命令 | `esbuild cli.ts --bundle --outfile=bri.js --format=cjs --platform=node --target=node18 --external:vscode` |
-| 产物 | **6945 行 / 253431 字节**（含多图谱支持、跨笔记检索 `tagList`/`noteFind`、journals 支持、行号修复与 TTL 落盘修复），md5 `f1b245c49e5a8a599de22c20835982a1` |
+| 产物 | **6974 行 / 255099 字节**（含多图谱支持、跨笔记检索 `tagList`/`noteFind`、`blockBacklinks` `›` 路径、journals 支持、行号修复与 TTL 落盘修复），md5 `2ba642e6303ec64add04d9a63fd5330a` |
 | 类型检查 | `npm run typecheck`（查 `src/`）+ `npx tsc -p tsconfig.cli.json --noEmit`（查 CLI 全链路与 `index-store.ts`） |
-| 单元测试 | **47 个文件 / 629 passed**（含 `cliMulti.test.ts`、`cliNoteTools.test.ts` 与上游 8 组跨笔记检索单测） |
+| 单元测试 | **47 个文件 / 631 passed**（含 `cliMulti.test.ts`、`cliNoteTools.test.ts` 与上游 8 组跨笔记检索单测） |
 
 **0.5.7 同步时做的事**（2026-12-08）：
 
